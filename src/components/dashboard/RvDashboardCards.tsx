@@ -47,8 +47,7 @@ export function PartnerCard({ percent }: { percent?: number }) {
   const { t } = useTranslation();
   return (
     <section className="bento-card rv-card-ink rv-topo !p-5">
-      <p className="rv-kicker">{t('rv.partner')}</p>
-      <h3 className="rv-d mt-3 text-[38px] text-[#F2F0E8]">
+      <h3 className="rv-d text-[38px] text-[#F2F0E8]">
         {t('rv.inviteTitle')}{' '}
         {percent ? <span className="rv-pill inline-block">{percent}%</span> : null}
       </h3>
