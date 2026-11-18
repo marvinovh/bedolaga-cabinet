@@ -51,12 +51,15 @@ describe('admin sidebar', () => {
     expect(navigation.querySelector('[aria-expanded]')).toBeNull();
   });
 
-  it('pins without navigating, retains the original link, and restores pins after remount', () => {
+  it('moves a pinned link to the top and restores its category when unpinned', () => {
     usePermissionStore.setState({ permissions: ['*:*'] });
     const { unmount } = renderSidebar();
     fireEvent.click(screen.getByRole('button', { name: 'admin.sidebar.pin: admin.nav.payments' }));
 
-    expect(screen.getAllByRole('link', { name: 'admin.nav.payments' })).toHaveLength(2);
+    const pinnedRegion = screen.getByRole('region', { name: 'admin.sidebar.pinned' });
+    expect(screen.getByRole('link', { name: 'admin.nav.payments' })).toBe(
+      within(pinnedRegion).getByRole('link', { name: 'admin.nav.payments' }),
+    );
     expect(screen.getByRole('link', { current: 'page' }).getAttribute('href')).toBe(
       '/admin/dashboard',
     );
@@ -84,6 +87,9 @@ describe('admin sidebar', () => {
     renderSidebar();
 
     expect(screen.queryByRole('link', { name: 'admin.nav.payments' })).toBeNull();
-    expect(screen.getAllByRole('link', { name: 'admin.nav.dashboard' })).toHaveLength(2);
+    expect(screen.getByRole('link', { name: 'admin.nav.dashboard' })).toBeTruthy();
+    expect(screen.queryByRole('heading', { name: 'admin.groups.analytics' })).toBeNull();
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: 'dashboard' } });
+    expect(screen.queryByRole('status')).toBeNull();
   });
 });

@@ -52,30 +52,30 @@ export function AdminSidebar({
     return item ? [item] : [];
   });
   const search = query.trim().toLocaleLowerCase(i18n.language);
-  const filteredGroups = search
-    ? groups
-        .map((group) => ({
-          ...group,
-          items: group.items.filter((item) =>
-            t(item.name).toLocaleLowerCase(i18n.language).includes(search),
-          ),
-        }))
-        .filter((group) => group.items.length)
-    : groups;
+  const matchesSearch = (item: AdminNavItem) =>
+    !search || t(item.name).toLocaleLowerCase(i18n.language).includes(search);
+  const filteredGroups = groups
+    .map((group) => ({
+      ...group,
+      items: group.items.filter((item) => !pins.includes(item.to) && matchesSearch(item)),
+    }))
+    .filter((group) => group.items.length);
+  const hasSearchResults = filteredGroups.length > 0 || pinnedItems.some(matchesSearch);
 
-  const togglePin = (route: string, fromPinnedList: boolean) => {
+  const togglePin = (route: string) => {
     const next = pins.includes(route) ? pins.filter((pin) => pin !== route) : [...pins, route];
     setPins(next);
     safeLocal.setJson(storageKey, next);
-    if (fromPinnedList) navigation.current?.focus({ preventScroll: true });
+    navigation.current?.focus({ preventScroll: true });
   };
 
   function renderItem(item: AdminNavItem, fromPinnedList = false) {
     const label = t(item.name);
     const active = activeRoute === item.to;
-    const pinned = pins.includes(item.to);
-    const pinLabel = t(pinned ? 'admin.sidebar.unpin' : 'admin.sidebar.pin', { name: label });
-    const Pin = pinned ? UnpinIcon : PinIcon;
+    const pinLabel = t(fromPinnedList ? 'admin.sidebar.unpin' : 'admin.sidebar.pin', {
+      name: label,
+    });
+    const Pin = fromPinnedList ? UnpinIcon : PinIcon;
 
     return (
       <li
@@ -100,7 +100,7 @@ export function AdminSidebar({
         </Link>
         <button
           type="button"
-          onClick={() => togglePin(item.to, fromPinnedList)}
+          onClick={() => togglePin(item.to)}
           aria-label={pinLabel}
           title={pinLabel}
           className={cn(
@@ -199,7 +199,7 @@ export function AdminSidebar({
               <ul className="space-y-0.5">{group.items.map((item) => renderItem(item))}</ul>
             </section>
           ))}
-          {search && filteredGroups.length === 0 && (
+          {search && !hasSearchResults && (
             <p role="status" className="px-2.5 py-2 text-sm text-[#A8A79F]">
               {t('admin.sidebar.noResults')}
             </p>
