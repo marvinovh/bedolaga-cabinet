@@ -1597,6 +1597,10 @@
       "pinned": "Pinned",
       "pin": "Pin {{name}}",
       "unpin": "Unpin {{name}}",
+      "reorder": "Move {{name}}",
+      "reorderInstructions": "Press Space to pick up the tab. Use the up and down arrows to move it, Space to drop, or Escape to cancel.",
+      "reorderPosition": "Position {{position}} of {{total}}",
+      "reorderCancelled": "Move cancelled",
       "clearSearch": "Clear search",
       "noResults": "No sections found"
     },

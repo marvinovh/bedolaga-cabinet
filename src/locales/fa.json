@@ -1582,6 +1582,10 @@
       "pinned": "سنجاق‌شده‌ها",
       "pin": "سنجاق کردن «{{name}}»",
       "unpin": "برداشتن سنجاق «{{name}}»",
+      "reorder": "جابجایی «{{name}}»",
+      "reorderInstructions": "برای انتخاب زبانه کلید فاصله را بزنید. با کلیدهای بالا و پایین جابه‌جا کنید. برای تأیید فاصله و برای لغو Escape را بزنید.",
+      "reorderPosition": "جایگاه {{position}} از {{total}}",
+      "reorderCancelled": "جابجایی لغو شد",
       "clearSearch": "پاک کردن جستجو",
       "noResults": "بخشی پیدا نشد"
     },

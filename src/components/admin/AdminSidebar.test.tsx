@@ -90,6 +90,6 @@ describe('admin sidebar', () => {
     expect(screen.getByRole('link', { name: 'admin.nav.dashboard' })).toBeTruthy();
     expect(screen.queryByRole('heading', { name: 'admin.groups.analytics' })).toBeNull();
     fireEvent.change(screen.getByRole('textbox'), { target: { value: 'dashboard' } });
-    expect(screen.queryByRole('status')).toBeNull();
+    expect(screen.queryByText('admin.sidebar.noResults')).toBeNull();
   });
 });
