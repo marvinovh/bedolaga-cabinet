@@ -82,7 +82,7 @@ export function ConnectPhoneCard({ subscriptionId }: { subscriptionId: number })
   const url = `${window.location.origin}/connection?sub=${subscriptionId}`;
   return (
     <section className="bento-card !p-5">
-      <p className="rv-kicker rv-kicker-acc">{t('rv.connectPhone')}</p>
+      <p className="rv-kicker rv-kicker-acc before:hidden">{t('rv.connectPhone')}</p>
       <div className="mt-4 flex items-center gap-4">
         <div className="shrink-0 rounded-xl bg-white p-2">
           <QRCodeSVG value={url} size={116} level="M" />

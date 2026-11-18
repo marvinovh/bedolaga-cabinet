@@ -76,7 +76,7 @@ export default function SubscriptionCardActive({
         data-onboarding="connect-devices"
       >
         <div className="flex items-center justify-between gap-3">
-          <p className="rv-kicker min-w-0">
+          <p className="rv-kicker min-w-0 before:hidden">
             <span className="line-clamp-2 min-w-0 break-words">
               {subscription.tariff_name || t('subscription.currentPlan')}
             </span>
