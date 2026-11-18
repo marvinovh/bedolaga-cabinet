@@ -1,3 +1,4 @@
+import { VpnStatusHeading } from './VpnStatusHeading';
 import { hasUnknownManagedTraffic } from '@/utils/trafficAccounting';
 import ManagedTrafficSummary from '@/components/subscription/ManagedTrafficSummary';
 import { uiLocale } from '@/utils/uiLocale';
@@ -86,10 +87,7 @@ export default function SubscriptionCardActive({
           </span>
         </div>
 
-        <h2 className="rv-d mt-5 text-[60px] sm:text-[88px]">
-          {t('rv.vpn')}{' '}
-          <span className="rv-pill rv-pill-ink inline-block px-[0.18em]">{t('rv.works')}</span>
-        </h2>
+        <VpnStatusHeading working />
 
         <p className="mt-4 text-[17px] font-medium leading-snug sm:text-lg">
           <Trans

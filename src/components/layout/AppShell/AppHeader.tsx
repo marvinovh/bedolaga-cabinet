@@ -13,7 +13,6 @@ import { cn } from '@/lib/utils';
 
 import LanguageSwitcher from '@/components/LanguageSwitcher';
 import TicketNotificationBell from '@/components/TicketNotificationBell';
-import { LogoutButton } from './LogoutButton';
 import { Avatar, BalanceChip, Brand } from '@/components/rv';
 
 // Icons
@@ -64,8 +63,8 @@ export function AppHeader({
 }: AppHeaderProps) {
   const { t } = useTranslation();
   const location = useLocation();
-  const { user, logout, isAdmin } = useAuthStore(
-    useShallow((state) => ({ user: state.user, logout: state.logout, isAdmin: state.isAdmin })),
+  const { user, isAdmin } = useAuthStore(
+    useShallow((state) => ({ user: state.user, isAdmin: state.isAdmin })),
   );
   const { toggleTheme, isDark } = useTheme();
   const { haptic } = usePlatform();
@@ -267,16 +266,6 @@ export function AppHeader({
                   </Link>
                 );
               })}
-
-              <div className="mt-3 [&_button]:!text-[#111]">
-                <LogoutButton
-                  variant="menu"
-                  onLogout={() => {
-                    setMobileMenuOpen(false);
-                    logout();
-                  }}
-                />
-              </div>
             </div>
           </nav>
         </div>

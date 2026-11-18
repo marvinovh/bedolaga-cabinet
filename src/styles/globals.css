@@ -262,15 +262,12 @@
     scrollbar-color: rgb(var(--color-dark-700)) transparent;
   }
 
-  body {
-    /* 100vw включает ширину скроллбара, поэтому центрированный контент не
-       сдвигается, когда при навигации появляется/исчезает вертикальный
-       скроллбар; лишние ~6px справа уходят под скроллбар и срезаются
-       overflow-x: hidden на html. Вариант со scrollbar-gutter: stable не
-       подошёл: фоновый слой (fixed-портал) не красит зарезервированный жёлоб,
-       и справа остаётся пустая полоса. На мобильных overlay-скроллбары места
-       не занимают — правило ни на что не влияет. */
-    width: 100vw;
+  @media (min-width: 1024px) {
+    body {
+      /* 100vw включает ширину скроллбара: контент не сдвигается при его
+         появлении, а лишняя ширина срезается через overflow-x на html. */
+      width: 100vw;
+    }
   }
 
   /* Hide scrollbar on mobile (iOS/Android) */
@@ -2012,6 +2009,9 @@ h2 {
     text-transform: uppercase;
     letter-spacing: 0.005em;
     font-synthesis: none;
+  }
+  .rv-vpn-heading {
+    font-size: clamp(2rem, 12.5vw, 3.5rem);
   }
   .rv-num {
     font-family: var(--rv-display);

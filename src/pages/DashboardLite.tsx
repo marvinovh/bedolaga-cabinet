@@ -17,6 +17,7 @@ import { useCurrency } from '@/hooks/useCurrency';
 
 import { formatLiteDate } from '@/utils/liteDate';
 import { liteStatus, type LiteAction } from '@/utils/liteStatus';
+import { isWorkingSubscription } from '@/utils/isWorkingSubscription';
 
 /** Единственное главное действие экрана — ссылкой или кнопкой, вид один. */
 const PRIMARY_ACTION_CLASS =
@@ -180,6 +181,7 @@ export default function DashboardLite() {
     <div className="mx-auto w-full max-w-lg">
       {hasMany ? (
         <ManySubscriptions
+          working={subscriptions.some(isWorkingSubscription)}
           items={subscriptions.map((item) => ({
             id: item.id,
             name: item.tariff_name,
@@ -291,6 +293,7 @@ export default function DashboardLite() {
 }
 
 interface ManySubscriptionsProps {
+  working: boolean;
   items: { id: number; name: string | null; endDate: string | null }[];
 }
 
@@ -299,13 +302,13 @@ interface ManySubscriptionsProps {
  * поэтому здесь — только выбор. Шкалы и кнопки действия тут нет намеренно:
  * они относятся к подписке, а не к их списку.
  */
-function ManySubscriptions({ items }: ManySubscriptionsProps) {
+function ManySubscriptions({ items, working }: ManySubscriptionsProps) {
   const { t } = useTranslation();
 
   return (
     <section className="pb-2 pt-8">
       <h1 className="text-[28px] font-bold leading-[1.15] tracking-tight text-dark-50">
-        {t('lite.status.many', 'Ваши подписки')}
+        {t('rv.vpn')} {t(working ? 'rv.works' : 'rv.notWorking').toLocaleLowerCase()}
       </h1>
       <div className="mt-6">
         <LiteRowGroup>

@@ -3,6 +3,8 @@ import { useTranslation } from 'react-i18next';
 import { useQueries } from '@tanstack/react-query';
 
 import { cn } from '@/lib/utils';
+import { isWorkingSubscription } from '@/utils/isWorkingSubscription';
+import { VpnStatusHeading } from './VpnStatusHeading';
 import { subscriptionApi } from '@/api/subscription';
 import { useCurrency } from '@/hooks/useCurrency';
 import { uiLocale } from '@/utils/uiLocale';
@@ -17,9 +19,7 @@ const SOON_MS = 3 * 864e5;
 
 function stateOf(sub: SubscriptionListItem): State {
   const end = sub.end_date ? new Date(sub.end_date).getTime() : 0;
-  const active = sub.status === 'active' || sub.status === 'trial';
-  if (!active || (end && end < Date.now())) return 'off';
-  if (sub.status === 'limited') return 'warn';
+  if (!isWorkingSubscription(sub)) return 'off';
   if (end && end - Date.now() <= SOON_MS) return 'warn';
   return 'ok';
 }
@@ -70,10 +70,7 @@ export function MultiSubscriptions({
 
   const order: Record<State, number> = { warn: 0, off: 1, ok: 2 };
   const sorted = [...subscriptions].sort((a, b) => order[stateOf(a)] - order[stateOf(b)]);
-  const working = subscriptions.filter((s) => stateOf(s) !== 'off').length;
-  const ending = subscriptions.filter((s) => stateOf(s) === 'warn');
-  const off = subscriptions.filter((s) => stateOf(s) === 'off');
-  const focus = ending[0] ?? off[0];
+  const workingSubscription = sorted.find(isWorkingSubscription);
   const renewPath = (sub: SubscriptionListItem) =>
     sub.requires_tariff_selection
       ? `/subscription/purchase?subscriptionId=${sub.id}`
@@ -81,51 +78,31 @@ export function MultiSubscriptions({
 
   return (
     <>
-      {/* Сводка + одно главное действие */}
-      <section className="bento-card rv-card-acc rv-topo !rounded-[26px] !px-5 !pb-5 !pt-[22px]">
+      <section
+        className={cn('bento-card !p-5 sm:!p-8', workingSubscription && 'rv-card-acc rv-topo')}
+        style={workingSubscription ? undefined : { borderColor: 'var(--rv-bad)' }}
+      >
         <p className="rv-kicker">{t('rv.multi.kicker', { count: subscriptions.length })}</p>
-        <h2 className="rv-d mt-3.5 text-[54px]">
-          {t('rv.multi.working', { count: working })}
-          {focus && (
-            <>
-              ,{' '}
-              <span className="rv-pill rv-pill-ink inline-block">
-                {ending.length > 0
-                  ? t('rv.multi.ending', { count: ending.length })
-                  : t('rv.multi.off', { count: off.length })}
-              </span>
-            </>
+        <VpnStatusHeading working={Boolean(workingSubscription)} />
+        <div className="mt-6 flex flex-col gap-3 sm:flex-row">
+          {workingSubscription && (
+            <Link
+              to={`/connection?sub=${workingSubscription.id}`}
+              className="btn rv-btn-lg rv-btn-ink"
+            >
+              {t('rv.connectDevice')}
+            </Link>
           )}
-        </h2>
-        {focus && (
-          <p className="mt-3.5 text-base font-medium leading-snug">
-            {stateOf(focus) === 'warn' && focus.end_date
-              ? t('rv.multi.endsOn', { name: nameOf(focus), date: dayMonth(focus.end_date) })
-              : t('rv.multi.isOff', { name: nameOf(focus) })}
-          </p>
-        )}
-        {focus ? (
-          <Link to={renewPath(focus)} className="btn rv-btn-lg rv-btn-ink mt-3.5 w-full">
-            {monthPrice(focus.tariff_id)
-              ? t('rv.multi.renewNamedFor', {
-                  name: nameOf(focus),
-                  price: monthPrice(focus.tariff_id),
-                })
-              : t('rv.multi.renewNamed', { name: nameOf(focus) })}
-          </Link>
-        ) : (
           <Link
-            to={`/connection?sub=${sorted[0]?.id}`}
-            className="btn rv-btn-lg rv-btn-ink mt-3.5 w-full"
+            to="/subscriptions"
+            className={cn(
+              'btn rv-btn-lg',
+              workingSubscription ? 'rv-btn-ghost-ink' : 'btn-primary',
+            )}
           >
-            {t('rv.connectDevice')}
-          </Link>
-        )}
-        <p className="mt-3.5 text-center">
-          <Link to="/subscriptions" className="link !text-[#111] text-sm !decoration-[#111]">
             {t('rv.multi.manageAll')}
           </Link>
-        </p>
+        </div>
       </section>
 
       {/* Список подписок */}
@@ -192,9 +169,7 @@ export function MultiSubscriptions({
               >
                 <i className="rv-tag-dot" />
                 {st === 'warn'
-                  ? sub.status === 'limited'
-                    ? t('rv.limited')
-                    : t('subscription.days', { count: left })
+                  ? t('subscription.days', { count: left })
                   : st === 'off'
                     ? t('rv.multi.offTag')
                     : t('rv.subp.active')}

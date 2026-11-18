@@ -1,3 +1,4 @@
+import { VpnStatusHeading } from './VpnStatusHeading';
 import { getLocalizedApiErrorMessage } from '@/utils/api-error-display';
 import { uiLocale } from '@/utils/uiLocale';
 import { useState } from 'react';
@@ -148,15 +149,7 @@ export default function SubscriptionCardExpired({
         </span>
       </div>
 
-      <h2 className="rv-d mt-5 text-[56px] text-dark-100 sm:text-[80px]">
-        {t('rv.vpn')}{' '}
-        <span
-          className="rv-pill inline-block px-[0.18em] !text-[#111]"
-          style={{ background: tone }}
-        >
-          {isLimited ? t('rv.paused') : t('rv.notWorking')}
-        </span>
-      </h2>
+      <VpnStatusHeading working={false} limited={isLimited} />
 
       {isLimited && (
         <p className="mt-4 text-base text-dark-300">
