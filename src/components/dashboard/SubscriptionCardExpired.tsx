@@ -12,7 +12,7 @@ import { useCurrency } from '../../hooks/useCurrency';
 import { useHapticFeedback } from '../../platform/hooks/useHaptic';
 import { getInsufficientBalanceError } from '../../utils/subscriptionHelpers';
 import { needsTariff, tariffSelectionPath } from '../../utils/legacySubscription';
-import { ClockIcon, ExclamationIcon, PlusIcon, SubscriptionIcon } from '@/components/icons';
+import { ExclamationIcon, PlusIcon, SubscriptionIcon } from '@/components/icons';
 
 interface SubscriptionCardExpiredProps {
   subscription: Subscription;
@@ -136,17 +136,15 @@ export default function SubscriptionCardExpired({
   return (
     <section className={`bento-card !p-5 sm:!p-8 ${className ?? ''}`} style={{ borderColor: tone }}>
       <div className="flex items-center justify-between gap-3">
-        <p className="rv-kicker min-w-0 truncate" style={{ color: tone }}>
-          <span className="truncate">{title}</span>
+        <p className="rv-kicker min-w-0 break-words before:hidden" style={{ color: tone }}>
+          {title}
         </p>
-        <span className="badge-neutral shrink-0">
-          {isLimited ? (
+        {isLimited && (
+          <span className="badge-neutral shrink-0">
             <ExclamationIcon className="h-3.5 w-3.5" />
-          ) : (
-            <ClockIcon className="h-3.5 w-3.5" />
-          )}
-          {isLimited ? t('rv.limited') : t('rv.notWorking')}
-        </span>
+            {t('rv.limited')}
+          </span>
+        )}
       </div>
 
       <VpnStatusHeading working={false} limited={isLimited} />
