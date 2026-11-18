@@ -8,6 +8,7 @@ export const STORAGE_KEYS = {
   /** Подсказка первой отрисовки: простой вид включён — иначе главный экран мигает полным. */
   LITE_MODE: 'cabinet-lite-mode',
   FAVORITE_SETTINGS: 'admin_favorite_settings',
+  ADMIN_NAV_PINS: 'admin_nav_pins',
 } as const;
 
 // WebSocket

@@ -56,6 +56,7 @@ export function AppShell({ children }: AppShellProps) {
   const { t } = useTranslation();
   const location = useLocation();
   const isAdmin = useAuthStore((state) => state.isAdmin);
+  const userId = useAuthStore((state) => state.user?.id);
   const logout = useAuthStore((state) => state.logout);
   const { isFullscreen, safeAreaInset, contentSafeAreaInset, platform, isMobile } =
     useTelegramSDK();
@@ -173,9 +174,12 @@ export function AppShell({ children }: AppShellProps) {
           скроллбара, и капсула по центру прыгала бы на полширины скроллбара при
           переходах между страницами со скроллом и без. 100vw даёт ту же ось
           центрирования, что и у body (тоже 100vw). */}
-      {isAdminRoute && <AdminSidebar />}
-      {isAdminRoute && adminMenuOpen && (
-        <AdminSidebar drawer onClose={() => setAdminMenuOpen(false)} />
+      {isAdminRoute && (
+        <AdminSidebar
+          key={userId}
+          drawerOpen={adminMenuOpen}
+          onClose={() => setAdminMenuOpen(false)}
+        />
       )}
       {/* Телефон: меню админки — кнопкой снизу (на компьютере — боковое меню) */}
       {isAdminRoute && !adminMenuOpen && (

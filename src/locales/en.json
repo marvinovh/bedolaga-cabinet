@@ -1593,6 +1593,13 @@
       "users": "Users",
       "security": "Security"
     },
+    "sidebar": {
+      "pinned": "Pinned",
+      "pin": "Pin {{name}}",
+      "unpin": "Unpin {{name}}",
+      "clearSearch": "Clear search",
+      "noResults": "No sections found"
+    },
     "nav": {
       "title": "Admin",
       "dashboard": "Dashboard",

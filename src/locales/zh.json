@@ -1536,6 +1536,13 @@
       "none": "无背景",
       "noneDesc": "禁用动画背景"
     },
+    "sidebar": {
+      "pinned": "已固定",
+      "pin": "固定「{{name}}」",
+      "unpin": "取消固定「{{name}}」",
+      "clearSearch": "清除搜索",
+      "noResults": "未找到栏目"
+    },
     "nav": {
       "title": "管理",
       "dashboard": "统计",
