@@ -186,8 +186,7 @@ export default function Balance() {
           SaaS hero-metric template. */}
       <motion.div variants={staggerItem}>
         <section className="bento-card !p-5 sm:!p-7">
-          <p className="rv-kicker">{t('balance.currentBalance')}</p>
-          <div className="rv-num mt-3 text-[96px] text-dark-100">
+          <div className="rv-num text-[96px] text-dark-100">
             {formatAmount(balanceData?.balance_rubles || 0, 0)}
             <span className="rv-rub">{currencySymbol}</span>
           </div>

@@ -1361,8 +1361,7 @@ export default function Referral() {
         {terms?.partner_section_visible !== false && showApplySection && (
           <section className="bento-card rv-card-ink rv-topo !p-6 lg:flex lg:items-center lg:gap-8 lg:!px-8">
             <div className="min-w-0 flex-1">
-              <p className="rv-kicker">{t('rv.ref.forBloggers')}</p>
-              <h2 className="rv-d mt-3 text-[44px] text-[#F2F0E8]">
+              <h2 className="rv-d text-[44px] text-[#F2F0E8]">
                 {t('rv.ref.becomeA')}{' '}
                 <span className="rv-pill inline-block">{t('rv.ref.becomeB')}</span>
               </h2>
