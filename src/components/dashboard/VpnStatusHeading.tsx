@@ -13,7 +13,7 @@ export function VpnStatusHeading({
   return (
     <h2
       className={cn(
-        'rv-d rv-vpn-heading mt-5',
+        'rv-d rv-vpn-heading mt-5 first:mt-0',
         working ? 'sm:text-[88px]' : 'text-dark-100 sm:text-[80px]',
       )}
     >

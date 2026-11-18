@@ -82,7 +82,6 @@ export function MultiSubscriptions({
         className={cn('bento-card !p-5 sm:!p-8', workingSubscription && 'rv-card-acc rv-topo')}
         style={workingSubscription ? undefined : { borderColor: 'var(--rv-bad)' }}
       >
-        <p className="rv-kicker">{t('rv.multi.kicker', { count: subscriptions.length })}</p>
         <VpnStatusHeading working={Boolean(workingSubscription)} />
         <div className="mt-6 flex flex-col gap-3 sm:flex-row">
           {workingSubscription && (
