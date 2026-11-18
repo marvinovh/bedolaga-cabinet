@@ -765,17 +765,10 @@ export default function Referral() {
       <div className="order-1 space-y-3 lg:order-none lg:grid lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)] lg:items-stretch lg:gap-5 lg:space-y-0">
         {/* Лаймовая шапка партнёрки (макет «09 · Друзья») */}
         <section className="rv-card-acc rv-topo -mx-4 -mt-4 px-4 pb-0 pt-5 lg:mx-0 lg:mt-0 lg:h-full lg:rounded-[26px] lg:px-9 lg:pb-8 lg:pt-9">
-          {/* Телефон (макет 09): таблетка на первом слове; компьютер (18) — на «вместе» */}
-          <h1 className="rv-d text-[52px] !text-[#111] lg:hidden">
+          <h1 className="rv-d text-[52px] !text-[#111] lg:text-[80px]">
             <span className="rv-pill rv-pill-ink inline-block">{t('rv.ref.title1')}</span>
             <br />
             {t('rv.ref.title2')}
-          </h1>
-          <h1 className="rv-d hidden text-[80px] !text-[#111] lg:block">
-            {t('rv.ref.title1')}
-            <br />
-            <span className="rv-pill rv-pill-ink inline-block">{t('rv.ref.titleD1')}</span>{' '}
-            {t('rv.ref.titleD2')}
           </h1>
           <p className="mt-3 max-w-xl text-base leading-snug lg:mt-6 lg:text-[18px]">
             {isLevelsScheme ? t('rv.ref.heroLevels') : t('rv.ref.heroText')}
