@@ -3,6 +3,7 @@ import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
 
 import { cn } from '@/lib/utils';
+import { statsApi } from '@/api/admin';
 import { useCurrency } from '@/hooks/useCurrency';
 import { uiLocale } from '@/utils/uiLocale';
 import { getFlagEmoji } from '@/utils/subscriptionHelpers';
@@ -43,7 +44,7 @@ export function RvAdminOverview({
   payments: RecentPaymentsResponse | null;
   campaigns: TopCampaignsResponse | null;
   systemInfo: SystemInfo | null;
-  richAppStats: { total: number; platforms: Record<'ios' | 'android' | 'macos' | 'windows' | 'linux', number> } | null;
+  richAppStats: { total: number; platforms: Record<'ios' | 'android' | 'macos' | 'windows' | 'linux', number>; push_recipients: number; apns_configured: boolean } | null;
   onRefresh: () => void;
   refreshing?: boolean;
 }) {
@@ -54,6 +55,9 @@ export function RvAdminOverview({
   const [pushOpen, setPushOpen] = useState(false);
   const [pushTitle, setPushTitle] = useState('');
   const [pushBody, setPushBody] = useState('');
+  const [pushSending, setPushSending] = useState(false);
+  const [pushError, setPushError] = useState<string | null>(null);
+  const [pushResult, setPushResult] = useState<{ total: number; sent: number; failed: number } | null>(null);
 
   const chart = stats.revenue_chart ?? [];
   // «Этот месяц» — дни с 1-го числа; сравнение — с тем же числом дней до них.
@@ -463,7 +467,11 @@ export function RvAdminOverview({
                 </div>
               ))}
             </div>
-            <button type="button" className="btn-primary mt-5 w-full" onClick={() => setPushOpen(true)}>
+            <div className="mt-4 flex flex-wrap items-center justify-between gap-3 text-xs text-dark-400">
+              <span>{richAppStats?.apns_configured ? `iOS · ${richAppStats.push_recipients.toLocaleString(uiLocale())} устройств` : 'APNs не настроен'}</span>
+              <span>{richAppStats?.apns_configured ? 'Готово к отправке' : 'Ключ APNs не найден'}</span>
+            </div>
+            <button type="button" className="btn-primary mt-3 w-full" disabled={!richAppStats?.apns_configured || !richAppStats.push_recipients} onClick={() => { setPushError(null); setPushResult(null); setPushOpen(true); }}>
               Сделать пуш-уведомление
             </button>
           </section>
@@ -476,10 +484,22 @@ export function RvAdminOverview({
                 <input id="rich-push-heading" className="mt-1 w-full rounded-xl border border-dark-600 bg-dark-800 p-3 text-dark-100" maxLength={100} value={pushTitle} onChange={(event) => setPushTitle(event.target.value)} />
                 <label className="mt-4 block text-sm text-dark-300" htmlFor="rich-push-body">Текст</label>
                 <textarea id="rich-push-body" className="mt-1 min-h-28 w-full rounded-xl border border-dark-600 bg-dark-800 p-3 text-dark-100" maxLength={500} value={pushBody} onChange={(event) => setPushBody(event.target.value)} />
-                <p className="mt-3 text-sm text-dark-400">Отправка станет доступна после подключения ключа APNs и регистрации устройств приложения.</p>
+                <p className="mt-3 text-sm text-dark-400">Push сейчас получат только iPhone, разрешившие уведомления. После отправки покажем результат доставки.</p>
                 <div className="mt-5 flex justify-end gap-3">
-                  <button type="button" className="btn-secondary" onClick={() => setPushOpen(false)}>Закрыть</button>
-                  <button type="button" className="btn-primary" disabled>Отправить</button>
+                  {pushError && <p role="alert" className="mr-auto text-sm text-[var(--rv-bad)]">{pushError}</p>}
+                  {pushResult && <p role="status" className="mr-auto text-sm text-dark-300">Отправлено {pushResult.sent} из {pushResult.total}; ошибок {pushResult.failed}</p>}
+                  <button type="button" className="btn-secondary" onClick={() => setPushOpen(false)} disabled={pushSending}>Закрыть</button>
+                  <button type="button" className="btn-primary" disabled={pushSending || !pushTitle.trim() || !pushBody.trim() || !richAppStats?.push_recipients} onClick={async () => {
+                    setPushSending(true); setPushError(null); setPushResult(null);
+                    try {
+                      const result = await statsApi.sendRichAppPush(pushTitle.trim(), pushBody.trim());
+                      setPushResult(result);
+                      onRefresh();
+                    } catch (error) {
+                      const detail = (error as { response?: { data?: { detail?: string } } })?.response?.data?.detail;
+                      setPushError(typeof detail === 'string' ? detail : 'Не удалось отправить уведомление. Проверьте подключение и права доступа.');
+                    } finally { setPushSending(false); }
+                  }}>{pushSending ? 'Отправка…' : 'Отправить'}</button>
                 </div>
               </section>
             </div>

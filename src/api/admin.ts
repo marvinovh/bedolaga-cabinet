@@ -345,8 +345,14 @@ export const statsApi = {
   getRichAppStats: async (): Promise<{
     total: number;
     platforms: Record<'ios' | 'android' | 'macos' | 'windows' | 'linux', number>;
+    push_recipients: number;
+    apns_configured: boolean;
   }> => {
     const response = await apiClient.get('/cabinet/admin/stats/rich-app');
+    return response.data;
+  },
+  sendRichAppPush: async (title: string, body: string): Promise<{ total: number; sent: number; failed: number }> => {
+    const response = await apiClient.post('/cabinet/admin/stats/rich-app/push', { title, body });
     return response.data;
   },
   // Get system info
