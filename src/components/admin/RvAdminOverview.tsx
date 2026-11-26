@@ -334,6 +334,74 @@ export function RvAdminOverview({
               </div>
             </section>
           )}
+          <section aria-labelledby="tariff-stats-title">
+            <h2 id="tariff-stats-title" className="rv-d text-[40px] text-dark-100">
+              {t('adminDashboard.tariffs.title')}
+            </h2>
+            {tariffs.length > 0 ? (
+              <div
+                role="group"
+                aria-labelledby="tariff-stats-title"
+                tabIndex={0}
+                className="rv-tbox mt-3 w-fit max-w-full focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent-400"
+              >
+                <table aria-labelledby="tariff-stats-title" className="rv-tbl !w-auto">
+                  <thead>
+                    <tr>
+                      <th scope="col" className="!text-start">
+                        {t('adminDashboard.tariffs.tariffName')}
+                      </th>
+                      <th scope="col" className="!text-start">
+                        {t('adminDashboard.tariffs.activePaidSubscriptions')}
+                      </th>
+                      <th scope="col" className="!text-start">
+                        {t('adminDashboard.tariffs.purchasedToday')}
+                      </th>
+                      <th scope="col" className="!text-start">
+                        {t('adminDashboard.tariffs.purchasedYesterday')}
+                      </th>
+                      <th scope="col" className="!text-start">
+                        {t('adminDashboard.tariffs.purchasedThisWeek')}
+                      </th>
+                      <th scope="col" className="!text-start">
+                        {t('adminDashboard.tariffs.purchasedThisMonth')}
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {tariffs.map((tariff) => (
+                      <tr key={tariff.tariff_id}>
+                        <td className="min-w-24 max-w-48 font-bold text-dark-100 [overflow-wrap:anywhere]">
+                          {tariff.tariff_name}
+                        </td>
+                        <td className="text-start font-bold tabular-nums text-dark-100">
+                          {tariffCountFormat.format(
+                            Math.max(0, tariff.active_subscriptions - tariff.trial_subscriptions),
+                          )}
+                        </td>
+                        {(
+                          [
+                            ['today', tariff.purchased_today],
+                            ['yesterday', tariff.purchased_yesterday],
+                            ['week', tariff.purchased_this_week],
+                            ['month', tariff.purchased_this_month],
+                          ] as const
+                        ).map(([period, count]) => (
+                          <td key={period} className="text-start tabular-nums text-dark-100">
+                            {count == null ? '—' : tariffCountFormat.format(count)}
+                          </td>
+                        ))}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            ) : (
+              <p className="mt-3 text-sm text-dark-400">
+                {t(stats.tariff_stats ? 'adminDashboard.tariffs.noTariffs' : 'common.noData')}
+              </p>
+            )}
+          </section>
         </div>
 
         <div className="min-w-0 space-y-5">
@@ -472,74 +540,6 @@ export function RvAdminOverview({
           </section>
         </div>
       </div>
-      <section aria-labelledby="tariff-stats-title">
-        <h2 id="tariff-stats-title" className="rv-d text-[40px] text-dark-100">
-          {t('adminDashboard.tariffs.title')}
-        </h2>
-        {tariffs.length > 0 ? (
-          <div
-            role="group"
-            aria-labelledby="tariff-stats-title"
-            tabIndex={0}
-            className="rv-tbox mt-3 w-fit max-w-full focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent-400"
-          >
-            <table aria-labelledby="tariff-stats-title" className="rv-tbl !w-auto">
-              <thead>
-                <tr>
-                  <th scope="col" className="!text-start">
-                    {t('adminDashboard.tariffs.tariffName')}
-                  </th>
-                  <th scope="col" className="!text-start">
-                    {t('adminDashboard.tariffs.activePaidSubscriptions')}
-                  </th>
-                  <th scope="col" className="!text-start">
-                    {t('adminDashboard.tariffs.purchasedToday')}
-                  </th>
-                  <th scope="col" className="!text-start">
-                    {t('adminDashboard.tariffs.purchasedYesterday')}
-                  </th>
-                  <th scope="col" className="!text-start">
-                    {t('adminDashboard.tariffs.purchasedThisWeek')}
-                  </th>
-                  <th scope="col" className="!text-start">
-                    {t('adminDashboard.tariffs.purchasedThisMonth')}
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {tariffs.map((tariff) => (
-                  <tr key={tariff.tariff_id}>
-                    <td className="min-w-24 max-w-48 font-bold text-dark-100 [overflow-wrap:anywhere]">
-                      {tariff.tariff_name}
-                    </td>
-                    <td className="text-start font-bold tabular-nums text-dark-100">
-                      {tariffCountFormat.format(
-                        Math.max(0, tariff.active_subscriptions - tariff.trial_subscriptions),
-                      )}
-                    </td>
-                    {(
-                      [
-                        ['today', tariff.purchased_today],
-                        ['yesterday', tariff.purchased_yesterday],
-                        ['week', tariff.purchased_this_week],
-                        ['month', tariff.purchased_this_month],
-                      ] as const
-                    ).map(([period, count]) => (
-                      <td key={period} className="text-start tabular-nums text-dark-100">
-                        {count == null ? '—' : tariffCountFormat.format(count)}
-                      </td>
-                    ))}
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        ) : (
-          <p className="mt-3 text-sm text-dark-400">
-            {t(stats.tariff_stats ? 'adminDashboard.tariffs.noTariffs' : 'common.noData')}
-          </p>
-        )}
-      </section>
     </div>
   );
 }
