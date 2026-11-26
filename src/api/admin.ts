@@ -342,6 +342,14 @@ export interface SystemInfo {
 }
 
 export const statsApi = {
+  getRichAppPushStatus: async (): Promise<{
+    apns_configured: boolean;
+    push_recipients: number;
+    environments: Record<string, number>;
+  }> => {
+    const response = await apiClient.get('/cabinet/admin/stats/rich-app/push-status');
+    return response.data;
+  },
   getRichAppStats: async (): Promise<{
     total: number;
     platforms: Record<'ios' | 'android' | 'macos' | 'windows' | 'linux', number>;

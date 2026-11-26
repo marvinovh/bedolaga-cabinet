@@ -39,6 +39,12 @@ export default function AdminDashboard() {
     queryFn: statsApi.getRichAppStats,
     refetchInterval: 60_000,
   });
+  const richAppPushQuery = useQuery({
+    queryKey: ['admin-rich-app-push-status'] as const,
+    queryFn: statsApi.getRichAppPushStatus,
+    refetchInterval: 15_000,
+    refetchOnWindowFocus: true,
+  });
 
   if (loading && !stats) {
     return (
@@ -74,10 +80,12 @@ export default function AdminDashboard() {
           campaigns={campaigns}
           systemInfo={systemInfo}
           richAppStats={richAppQuery.data ?? null}
+          richAppPushStatus={richAppPushQuery.data ?? null}
           onRefresh={() => {
             statsQuery.refetch();
             extendedQuery.refetch();
             richAppQuery.refetch();
+            richAppPushQuery.refetch();
           }}
           refreshing={statsQuery.isFetching}
         />

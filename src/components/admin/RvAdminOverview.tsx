@@ -37,6 +37,7 @@ export function RvAdminOverview({
   campaigns,
   systemInfo,
   richAppStats,
+  richAppPushStatus,
   onRefresh,
   refreshing,
 }: {
@@ -44,7 +45,8 @@ export function RvAdminOverview({
   payments: RecentPaymentsResponse | null;
   campaigns: TopCampaignsResponse | null;
   systemInfo: SystemInfo | null;
-  richAppStats: { total: number; platforms: Record<'ios' | 'android' | 'macos' | 'windows' | 'linux', number>; push_recipients: number; apns_configured: boolean } | null;
+  richAppStats: { total: number; platforms: Record<'ios' | 'android' | 'macos' | 'windows' | 'linux', number> } | null;
+  richAppPushStatus: { apns_configured: boolean; push_recipients: number; environments: Record<string, number> } | null;
   onRefresh: () => void;
   refreshing?: boolean;
 }) {
@@ -468,10 +470,10 @@ export function RvAdminOverview({
               ))}
             </div>
             <div className="mt-4 flex flex-wrap items-center justify-between gap-3 text-xs text-dark-400">
-              <span>{richAppStats?.apns_configured ? `iOS · ${richAppStats.push_recipients.toLocaleString(uiLocale())} устройств` : 'APNs не настроен'}</span>
-              <span>{richAppStats?.apns_configured ? 'Готово к отправке' : 'Ключ APNs не найден'}</span>
+              <span>{richAppPushStatus ? (richAppPushStatus.apns_configured ? `iOS · ${richAppPushStatus.push_recipients.toLocaleString(uiLocale())} устройств` : 'APNs не настроен') : 'Проверяем APNs…'}</span>
+              <span>{!richAppPushStatus ? 'Статус загружается' : richAppPushStatus.apns_configured ? (richAppPushStatus.push_recipients ? 'Готово к отправке' : 'Нет зарегистрированных устройств') : 'Ключ APNs не найден'}</span>
             </div>
-            <button type="button" className="btn-primary mt-3 w-full" disabled={!richAppStats?.apns_configured || !richAppStats.push_recipients} onClick={() => { setPushError(null); setPushResult(null); setPushOpen(true); }}>
+            <button type="button" className="btn-primary mt-3 w-full" onClick={() => { setPushError(null); setPushResult(null); setPushOpen(true); }}>
               Сделать пуш-уведомление
             </button>
           </section>
@@ -484,20 +486,35 @@ export function RvAdminOverview({
                 <input id="rich-push-heading" className="mt-1 w-full rounded-xl border border-dark-600 bg-dark-800 p-3 text-dark-100" maxLength={100} value={pushTitle} onChange={(event) => setPushTitle(event.target.value)} />
                 <label className="mt-4 block text-sm text-dark-300" htmlFor="rich-push-body">Текст</label>
                 <textarea id="rich-push-body" className="mt-1 min-h-28 w-full rounded-xl border border-dark-600 bg-dark-800 p-3 text-dark-100" maxLength={500} value={pushBody} onChange={(event) => setPushBody(event.target.value)} />
-                <p className="mt-3 text-sm text-dark-400">Push сейчас получат только iPhone, разрешившие уведомления. После отправки покажем результат доставки.</p>
+                <p className="mt-3 text-sm text-dark-400">
+                  {!richAppPushStatus
+                    ? 'Проверяем настройки push…'
+                    : !richAppPushStatus.apns_configured
+                      ? 'На сервере не настроен ключ APNs.'
+                      : richAppPushStatus.push_recipients === 0
+                        ? 'Нет iPhone с зарегистрированным токеном и разрешёнными уведомлениями.'
+                        : `Получателей iOS: ${richAppPushStatus.push_recipients}. Android пока не поддерживается для push.`}
+                </p>
                 <div className="mt-5 flex justify-end gap-3">
                   {pushError && <p role="alert" className="mr-auto text-sm text-[var(--rv-bad)]">{pushError}</p>}
                   {pushResult && <p role="status" className="mr-auto text-sm text-dark-300">Отправлено {pushResult.sent} из {pushResult.total}; ошибок {pushResult.failed}</p>}
                   <button type="button" className="btn-secondary" onClick={() => setPushOpen(false)} disabled={pushSending}>Закрыть</button>
-                  <button type="button" className="btn-primary" disabled={pushSending || !pushTitle.trim() || !pushBody.trim() || !richAppStats?.push_recipients} onClick={async () => {
+                  <button type="button" className="btn-primary" disabled={pushSending || !pushTitle.trim() || !pushBody.trim()} onClick={async () => {
                     setPushSending(true); setPushError(null); setPushResult(null);
                     try {
                       const result = await statsApi.sendRichAppPush(pushTitle.trim(), pushBody.trim());
                       setPushResult(result);
                       onRefresh();
                     } catch (error) {
-                      const detail = (error as { response?: { data?: { detail?: string } } })?.response?.data?.detail;
-                      setPushError(typeof detail === 'string' ? detail : 'Не удалось отправить уведомление. Проверьте подключение и права доступа.');
+                      const response = (error as { response?: { status?: number; data?: { detail?: string } } })?.response;
+                      const detail = response?.data?.detail;
+                      const message = typeof detail === 'string' ? detail.toLowerCase() : '';
+                      if (response?.status === 403) setPushError('У вашей учётной записи нет права отправлять push-уведомления.');
+                      else if (response?.status === 429) setPushError('Подождите минуту перед следующей отправкой.');
+                      else if (response?.status === 409 || message.includes('no registered ios devices')) setPushError('Нет зарегистрированных iPhone с включёнными уведомлениями.');
+                      else if (response?.status === 503 || message.includes('apns is not configured')) setPushError('На сервере не настроен ключ APNs.');
+                      else if (response?.status === 502) setPushError('APNs не принял уведомление. Проверьте окружение ключа и токенов устройства.');
+                      else setPushError('Не удалось отправить уведомление. Проверьте соединение с кабинетом.');
                     } finally { setPushSending(false); }
                   }}>{pushSending ? 'Отправка…' : 'Отправить'}</button>
                 </div>
