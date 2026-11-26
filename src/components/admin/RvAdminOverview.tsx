@@ -59,7 +59,7 @@ export function RvAdminOverview({
   const [pushBody, setPushBody] = useState('');
   const [pushSending, setPushSending] = useState(false);
   const [pushError, setPushError] = useState<string | null>(null);
-  const [pushResult, setPushResult] = useState<{ total: number; sent: number; failed: number } | null>(null);
+  const [pushResult, setPushResult] = useState<{ total: number; sent: number; failed: number; failure_reasons: Record<string, number> } | null>(null);
 
   const chart = stats.revenue_chart ?? [];
   // «Этот месяц» — дни с 1-го числа; сравнение — с тем же числом дней до них.
@@ -493,7 +493,7 @@ export function RvAdminOverview({
                       ? 'На сервере не настроен ключ APNs.'
                       : richAppPushStatus.push_recipients === 0
                         ? 'Нет iPhone с зарегистрированным токеном и разрешёнными уведомлениями.'
-                        : `Получателей iOS: ${richAppPushStatus.push_recipients}. Android пока не поддерживается для push.`}
+                        : `Получателей iOS: ${richAppPushStatus.push_recipients} (Sandbox: ${richAppPushStatus.environments.development ?? 0}, Production: ${richAppPushStatus.environments.production ?? 0}). Android пока не поддерживается для push.`}
                 </p>
                 <div className="mt-5 flex justify-end gap-3">
                   {pushError && <p role="alert" className="mr-auto text-sm text-[var(--rv-bad)]">{pushError}</p>}
@@ -504,6 +504,21 @@ export function RvAdminOverview({
                     try {
                       const result = await statsApi.sendRichAppPush(pushTitle.trim(), pushBody.trim());
                       setPushResult(result);
+                      const reasons = result.failure_reasons ?? {};
+                      if (reasons.BadEnvironmentKeyInToken) {
+                        setPushError('APNs отклонил токен: окружение ключа и устройства не совпадает. Создайте новый Team Scoped ключ Sandbox & Production и обновите ключ на сервере; окружение существующего ключа изменить нельзя.');
+                      } else if (reasons.InvalidProviderToken) {
+                        setPushError('APNs не принял ключ. Проверьте Key ID, Team ID и соответствующий .p8 на сервере.');
+                      } else if (reasons.TopicDisallowed || reasons.BadTopic) {
+                        setPushError('APNs не разрешил тему приложения. Проверьте Bundle ID com.richvpn.ios в настройке ключа.');
+                      } else if (reasons.BadDeviceToken || reasons.Unregistered) {
+                        setPushError('APNs отклонил токен устройства. Переустановите приложение и включите уведомления, чтобы зарегистрировать токен заново.');
+                      } else if (reasons.APNsNetworkError) {
+                        setPushError('Сервер не смог соединиться с APNs. Повторите отправку позже.');
+                      } else if (result.failed) {
+                        const reason = Object.keys(reasons)[0];
+                        setPushError(reason ? `APNs отказал: ${reason}` : 'APNs отклонил часть уведомлений.');
+                      }
                       onRefresh();
                     } catch (error) {
                       const response = (error as { response?: { status?: number; data?: { detail?: string } } })?.response;

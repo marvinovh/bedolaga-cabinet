@@ -359,7 +359,7 @@ export const statsApi = {
     const response = await apiClient.get('/cabinet/admin/stats/rich-app');
     return response.data;
   },
-  sendRichAppPush: async (title: string, body: string): Promise<{ total: number; sent: number; failed: number }> => {
+  sendRichAppPush: async (title: string, body: string): Promise<{ total: number; sent: number; failed: number; failure_reasons: Record<string, number> }> => {
     const response = await apiClient.post('/cabinet/admin/stats/rich-app/push', { title, body });
     return response.data;
   },
