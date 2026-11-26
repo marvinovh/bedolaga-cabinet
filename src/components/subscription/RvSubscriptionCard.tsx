@@ -3,10 +3,13 @@ import { useTranslation } from 'react-i18next';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 
 import { cn } from '@/lib/utils';
+import { tariffSelectionPath } from '@/utils/legacySubscription';
 import { subscriptionApi } from '@/api/subscription';
 import { uiLocale } from '@/utils/uiLocale';
+import { getErrorMessage } from '@/utils/subscriptionHelpers';
 import { ChevronRightIcon } from '@/components/icons';
 import type { SubscriptionListItem } from '@/types';
+import { canDeleteSubscription, DeleteSubscriptionSheet } from './sheets/DeleteSubscriptionSheet';
 
 export type RvSubState = 'ok' | 'warn' | 'limited' | 'off';
 
@@ -43,6 +46,9 @@ export function RvSubscriptionCard({
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const st = rvSubState(sub);
+  const isPaidDaily = sub.is_daily && !sub.is_trial;
+  const isPaused = isPaidDaily && sub.is_daily_paused;
+  const canPause = isPaidDaily && !isPaused && (st === 'ok' || st === 'warn');
   const daysLeft = sub.end_date
     ? Math.max(0, Math.ceil((new Date(sub.end_date).getTime() - Date.now()) / 864e5))
     : 0;
@@ -55,8 +61,13 @@ export function RvSubscriptionCard({
     },
   });
   const pause = useMutation({
-    mutationFn: () => subscriptionApi.togglePause(sub.id),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['subscriptions-list'] }),
+    retry: false,
+    mutationFn: () => subscriptionApi.togglePause(sub.id, true),
+    onSuccess: () =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['subscriptions-list'] }),
+        queryClient.invalidateQueries({ queryKey: ['subscription', sub.id] }),
+      ]),
   });
 
   const unlimited = sub.traffic_limit_gb === 0;
@@ -82,8 +93,9 @@ export function RvSubscriptionCard({
           }`
       : '';
 
-  const tag =
-    st === 'limited'
+  const tag = isPaused
+    ? { cls: 'badge-warning', text: t('subscription.pause.paused') }
+    : st === 'limited'
       ? { cls: 'badge-error', text: t('rv.subs.trafficOut') }
       : st === 'warn'
         ? { cls: 'badge-warning', text: t('rv.subs.leftShort', { count: daysLeft }) }
@@ -92,28 +104,40 @@ export function RvSubscriptionCard({
           : { cls: 'badge-success', text: t('rv.subp.active') };
 
   const cta =
-    st === 'limited'
+    sub.is_trial && (st === 'warn' || st === 'off')
       ? {
-          label: t('rv.subp.buyTraffic'),
+          label: t('subscription.trialUpgrade.buyPaidPlan'),
           primary: true,
-          onClick: () => navigate(`/subscriptions/${sub.id}`),
+          onClick: () => navigate(tariffSelectionPath(sub.id)),
         }
-      : st === 'warn'
-        ? {
-            label: price ? t('rv.multi.renewFor', { price }) : t('rv.renew'),
-            onClick: () => navigate(renewTo),
-          }
-        : st === 'off'
-          ? {
-              label: price ? t('rv.multi.restoreFor', { price }) : t('rv.multi.restore'),
-              onClick: () => navigate(renewTo),
-            }
-          : sub.is_daily
-            ? { label: t('rv.subs.pause'), onClick: () => pause.mutate() }
-            : {
-                label: t('rv.connectDevice'),
-                onClick: () => navigate(`/connection?sub=${sub.id}`),
-              };
+      : isPaused
+        ? { label: t('subscription.pause.resumeBtn'), onClick: () => navigate(renewTo) }
+        : canPause
+          ? { label: t('subscription.pause.pauseBtn'), onClick: () => pause.mutate() }
+          : st === 'limited'
+            ? {
+                label: t('rv.subp.buyTraffic'),
+                primary: true,
+                onClick: () => navigate(`/subscriptions/${sub.id}`),
+              }
+            : st === 'warn'
+              ? {
+                  label: price ? t('rv.multi.renewFor', { price }) : t('rv.renew'),
+                  onClick: () => navigate(renewTo),
+                }
+              : st === 'off'
+                ? {
+                    label: isPaidDaily
+                      ? t('subscription.pause.resumeBtn')
+                      : price
+                        ? t('rv.multi.restoreFor', { price })
+                        : t('rv.multi.restore'),
+                    onClick: () => navigate(renewTo),
+                  }
+                : {
+                    label: t('rv.connectDevice'),
+                    onClick: () => navigate(`/connection?sub=${sub.id}`),
+                  };
 
   const autopayText = sub.is_daily
     ? t('rv.subs.dailyCharge')
@@ -129,6 +153,7 @@ export function RvSubscriptionCard({
     <article
       // Вся карточка ведёт в подписку; кнопки и тумблер внутри — свои действия.
       onClick={(e) => {
+        if (!e.currentTarget.contains(e.target as Node)) return;
         if ((e.target as HTMLElement).closest('a,button,[role="switch"],input')) return;
         navigate(`/subscriptions/${sub.id}`);
       }}
@@ -232,6 +257,7 @@ export function RvSubscriptionCard({
           type="button"
           onClick={cta.onClick}
           disabled={pause.isPending}
+          aria-busy={canPause && pause.isPending}
           className={cn('btn flex-1', cta.primary ? 'btn-primary !shadow-none' : 'btn-secondary')}
         >
           {cta.label}
@@ -250,6 +276,12 @@ export function RvSubscriptionCard({
           <ChevronRightIcon className="h-5 w-5" />
         </Link>
       </div>
+      {canPause && pause.isError && (
+        <p role="alert" className="text-sm text-error-400">
+          {getErrorMessage(pause.error, t)}
+        </p>
+      )}
+      {canDeleteSubscription(sub.status) && <DeleteSubscriptionSheet subscription={sub} />}
     </article>
   );
 }

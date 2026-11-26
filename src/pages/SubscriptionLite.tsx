@@ -16,7 +16,10 @@ import {
   canReissueLink,
   ReissueLinkButton,
 } from '@/components/subscription/manage/ReissueLinkButton';
-import { DeleteSubscriptionSheet } from '@/components/subscription/sheets/DeleteSubscriptionSheet';
+import {
+  canDeleteSubscription,
+  DeleteSubscriptionSheet,
+} from '@/components/subscription/sheets/DeleteSubscriptionSheet';
 import { DeviceReductionSheet } from '@/components/subscription/sheets/DeviceReductionSheet';
 import { DeviceTopupSheet } from '@/components/subscription/sheets/DeviceTopupSheet';
 import { ServerManagementSheet } from '@/components/subscription/sheets/ServerManagementSheet';
@@ -25,7 +28,6 @@ import { Skeleton, SkeletonGroup } from '@/components/ui/skeleton';
 import { useTheme } from '@/hooks/useTheme';
 import { copyToClipboard } from '@/utils/clipboard';
 import { resolveConnectionUrlForUi } from '@/utils/connectionLink';
-import { getGlassColors } from '@/utils/glassTheme';
 import {
   canOpenTariffSwitch,
   showsAddonOptions,
@@ -33,7 +35,7 @@ import {
 } from '@/utils/legacySubscription';
 import { formatLiteDate } from '@/utils/liteDate';
 
-type OpenPanel = 'traffic' | 'devices' | 'reduce' | 'servers' | 'devicesList' | 'delete' | null;
+type OpenPanel = 'traffic' | 'devices' | 'reduce' | 'servers' | 'devicesList' | null;
 
 /**
  * Простой вид управления подпиской.
@@ -60,7 +62,6 @@ export default function SubscriptionLite() {
   const { subscriptionId: rawId } = useParams();
   const subscriptionId = rawId ? Number.parseInt(rawId, 10) : undefined;
   const { isDark } = useTheme();
-  const glass = getGlassColors(isDark);
 
   const [panel, setPanel] = useState<OpenPanel>(null);
   const [devicesToAdd, setDevicesToAdd] = useState(1);
@@ -368,26 +369,14 @@ export default function SubscriptionLite() {
         </LiteRowGroup>
       </div>
 
-      <div className="mt-10">
-        {panel === 'delete' ? (
+      {canDeleteSubscription(subscription.status) && (
+        <div className="mt-10">
           <DeleteSubscriptionSheet
-            subscriptionId={subscription.id}
-            open
-            onOpen={() => {}}
-            onClose={() => setPanel(null)}
-            onDeleted={() => navigate('/')}
-            textSecondary={glass.textSecondary}
+            subscription={subscription}
+            onDeleted={() => navigate('/subscriptions', { replace: true })}
           />
-        ) : (
-          <button
-            type="button"
-            onClick={() => setPanel('delete')}
-            className="w-full py-4 text-left text-[15px] text-dark-400 transition-colors hover:text-error-400"
-          >
-            {t('lite.rows.delete', 'Удалить подписку')}
-          </button>
-        )}
-      </div>
+        </div>
+      )}
     </div>
   );
 }

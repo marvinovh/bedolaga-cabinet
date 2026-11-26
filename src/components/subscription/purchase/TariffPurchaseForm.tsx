@@ -2,7 +2,7 @@ import { CisPayPurchaseButton } from './CisPayPurchaseButton';
 import { tariffTrafficLabel } from '../../../utils/tariffTrafficLabel';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useNavigate } from 'react-router';
+import { useNavigate, useSearchParams } from 'react-router';
 import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAuthStore } from '../../../store/auth';
 import { Skeleton, SkeletonGroup } from '@/components/ui/skeleton';
@@ -17,7 +17,6 @@ import { usePlatform } from '../../../platform';
 import { openPaymentUrl } from '../../../utils/openPaymentUrl';
 import { getMonthlyPriceKopeks } from '../../../utils/pricing';
 import { pickBestValue } from '../../../utils/bestValue';
-import InsufficientBalancePrompt from '../../InsufficientBalancePrompt';
 import type { Tariff, TariffPeriod } from '../../../types';
 import { BestValueBadge } from '../BestValueBadge';
 
@@ -82,6 +81,7 @@ export function TariffPurchaseForm({
 }: TariffPurchaseFormProps) {
   const { t } = useTranslation();
   const navigate = useNavigate();
+  const [checkoutParams] = useSearchParams();
   const queryClient = useQueryClient();
   const { formatAmount, currencySymbol } = useCurrency();
   const { applyPromoDiscount } = usePromoDiscount();
@@ -109,16 +109,31 @@ export function TariffPurchaseForm({
   // Отмеченный оператором период выбран сразу: рамка «Выгодно» и итог внизу
   // должны говорить об одном и том же периоде.
   const [selectedTariffPeriod, setSelectedTariffPeriod] = useState<TariffPeriod | null>(
-    tariff.periods.find((p) => p.days === initialPeriodDays) ||
+    tariff.periods.find((period) => period.days === Number(checkoutParams.get('period'))) ||
+      tariff.periods.find((period) => period.days === initialPeriodDays) ||
       pickBestValue(tariff.periods) ||
       tariff.periods[0] ||
       null,
   );
-  const [customDays, setCustomDays] = useState<number>(30);
-  const [customTrafficGb, setCustomTrafficGb] = useState<number>(50);
-  const [useCustomDays, setUseCustomDays] = useState(false);
-  const [useCustomTraffic, setUseCustomTraffic] = useState(false);
-  const [selectedDevices, setSelectedDevices] = useState<number | undefined>();
+  const [customDays, setCustomDays] = useState<number>(
+    () => positiveCheckoutNumber('customDays') ?? 30,
+  );
+  const [customTrafficGb, setCustomTrafficGb] = useState<number>(
+    () => positiveCheckoutNumber('customTrafficGb') ?? 50,
+  );
+  const [useCustomDays, setUseCustomDays] = useState(
+    checkoutParams.get('useCustomDays') === 'true',
+  );
+  const [useCustomTraffic, setUseCustomTraffic] = useState(
+    checkoutParams.get('useCustomTraffic') === 'true',
+  );
+  const [selectedDevices, setSelectedDevices] = useState<number | undefined>(
+    positiveCheckoutNumber('devices'),
+  );
+  function positiveCheckoutNumber(name: string): number | undefined {
+    const value = Number(checkoutParams.get(name));
+    return Number.isSafeInteger(value) && value > 0 ? value : undefined;
+  }
   const [deviceInputValid, setDeviceInputValid] = useState(true);
   const quoteUserId = useAuthStore((state) => state.user?.id);
   const isDaily = Boolean(tariff.is_daily || tariff.daily_price_kopeks);
@@ -250,6 +265,26 @@ export function TariffPurchaseForm({
     },
     onError: (error) => {
       const status = (error as { response?: { status?: number } }).response?.status;
+      const detail = (
+        error as {
+          response?: { data?: { detail?: { cart_saved?: boolean; missing_amount?: number } } };
+        }
+      ).response?.data?.detail;
+      if (
+        status === 402 &&
+        detail?.cart_saved &&
+        detail.missing_amount &&
+        detail.missing_amount > 0
+      ) {
+        const params = new URLSearchParams({
+          amount: String(detail.missing_amount / 100),
+          checkout: '1',
+          returnTo: '/subscriptions',
+        });
+        navigate(`/balance/top-up?${params}`);
+        return;
+      }
+
       // A transport failure or 5xx can follow a committed purchase. Retry the
       // original identity and consent even if the quote subsequently expires.
       setUncertainCheckout(checkoutRequestSent.current && (status === undefined || status >= 500));
@@ -750,18 +785,9 @@ export function TariffPurchaseForm({
 
           {(() => {
             const dailyPrice = deviceQuote?.total_kopeks ?? dailyQuote?.price ?? 0;
-            const hasEnoughBalance = balanceKopeks !== undefined && dailyPrice <= balanceKopeks;
 
             return (
               <div className="mt-6">
-                {balanceKopeks !== undefined && !hasEnoughBalance && (
-                  <InsufficientBalancePrompt
-                    missingAmountKopeks={dailyPrice - balanceKopeks}
-                    compact
-                    className="mb-4"
-                  />
-                )}
-
                 <button
                   onClick={() => purchaseMutation.mutate()}
                   disabled={
@@ -800,18 +826,6 @@ export function TariffPurchaseForm({
                   !getInsufficientBalanceError(purchaseMutation.error) && (
                     <div className="mt-3 text-center text-sm text-error-400">
                       {getErrorMessage(purchaseMutation.error)}
-                    </div>
-                  )}
-                {purchaseMutation.isError &&
-                  getInsufficientBalanceError(purchaseMutation.error) && (
-                    <div className="mt-3">
-                      <InsufficientBalancePrompt
-                        missingAmountKopeks={
-                          getInsufficientBalanceError(purchaseMutation.error)?.missingAmount ||
-                          dailyPrice - (balanceKopeks || 0)
-                        }
-                        compact
-                      />
                     </div>
                   )}
               </div>
@@ -1322,16 +1336,6 @@ export function TariffPurchaseForm({
               {purchaseMutation.isError && !getInsufficientBalanceError(purchaseMutation.error) && (
                 <div className="mt-3 text-center text-sm text-error-400">
                   {getErrorMessage(purchaseMutation.error)}
-                </div>
-              )}
-              {purchaseMutation.isError && getInsufficientBalanceError(purchaseMutation.error) && (
-                <div className="mt-3">
-                  <InsufficientBalancePrompt
-                    missingAmountKopeks={
-                      getInsufficientBalanceError(purchaseMutation.error)?.missingAmount || 0
-                    }
-                    compact
-                  />
                 </div>
               )}
             </div>

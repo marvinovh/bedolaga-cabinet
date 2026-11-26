@@ -542,6 +542,7 @@
       "upgradeNow": "Choose a plan"
     },
     "trialUpgrade": {
+      "buyPaidPlan": "Buy a paid plan",
       "title": "Choose a plan to continue",
       "description": "Your trial period is ending soon. Select a plan to continue using VPN without restrictions."
     },
@@ -850,6 +851,10 @@
       "noTopupHint": "Slots cannot be bought on a trial subscription — free one up or switch to a paid plan."
     },
     "delete": "Delete",
+    "deleteAction": "Delete subscription",
+    "deleteWarning": "The subscription, linked devices, and settings will be permanently deleted.",
+    "deleteError": "Could not delete the subscription. Try again.",
+    "deleteSuccess": "Subscription deleted",
     "deleteTitle": "Delete subscription",
     "get_config": "Get config",
     "loadError": "Failed to load subscription",
@@ -8082,8 +8087,12 @@
       "subtitle": "Subscription distribution by tariffs",
       "tariffName": "Tariff",
       "activeSubscriptions": "Active",
+      "activePaidSubscriptions": "Active paid",
       "trialSubscriptions": "Trial",
       "purchasedToday": "Today",
+      "purchasedYesterday": "Yesterday",
+      "purchasedThisWeek": "This week",
+      "purchasedThisMonth": "This month",
       "purchasedWeek": "Week",
       "purchasedMonth": "Month",
       "noTariffs": "No tariffs"
@@ -10354,7 +10363,8 @@
       "perWeek": "this week",
       "online": "Online now",
       "onNodes": "on {{count}} nodes",
-      "newFor": "New, {{period}}",
+      "registrationsFor": "Registrations · {{period}}",
+      "registrationsYesterday": "Yesterday (Moscow time) · {{value}}",
       "trialToPaid": "Trial → paid",
       "revenueByDay": "Revenue by day",
       "thisPeriod": "This period",
@@ -10370,6 +10380,8 @@
       "onlineN": "{{count}} online",
       "notResponding": "not responding",
       "topCampaigns": "Top campaigns",
+      "cardRecurring": "Automatic card renewal",
+      "cardRecurringUsers": "Users with automatic card payments enabled",
       "regs": "{{count}} sign-ups",
       "uptime": "Uptime",
       "bot": "Bot",

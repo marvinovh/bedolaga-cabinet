@@ -70,7 +70,8 @@ export function MultiSubscriptions({
 
   const order: Record<State, number> = { warn: 0, off: 1, ok: 2 };
   const sorted = [...subscriptions].sort((a, b) => order[stateOf(a)] - order[stateOf(b)]);
-  const workingSubscription = sorted.find(isWorkingSubscription);
+  const workingSubscriptions = sorted.filter(isWorkingSubscription);
+  const [workingSubscription] = workingSubscriptions;
   const renewPath = (sub: SubscriptionListItem) =>
     sub.requires_tariff_selection
       ? `/subscription/purchase?subscriptionId=${sub.id}`
@@ -82,6 +83,11 @@ export function MultiSubscriptions({
         className={cn('bento-card !p-5 sm:!p-8', workingSubscription && 'rv-card-acc rv-topo')}
         style={workingSubscription ? undefined : { borderColor: 'var(--rv-bad)' }}
       >
+        {workingSubscription && (
+          <p className="rv-kicker block before:hidden [overflow-wrap:anywhere]">
+            {workingSubscriptions.map(nameOf).join(' • ')}
+          </p>
+        )}
         <VpnStatusHeading working={Boolean(workingSubscription)} />
         <div className="mt-6 flex flex-col gap-3 sm:flex-row">
           {workingSubscription && (

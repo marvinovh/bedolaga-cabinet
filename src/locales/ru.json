@@ -562,6 +562,7 @@
       "upgradeNow": "Выбрать тариф"
     },
     "trialUpgrade": {
+      "buyPaidPlan": "Купить платный тариф",
       "title": "Выберите тариф для продолжения",
       "description": "Ваш пробный период скоро закончится. Выберите подходящий тариф, чтобы продолжить пользоваться VPN без ограничений."
     },
@@ -878,6 +879,10 @@
       "noTopupHint": "На тестовой подписке слоты докупить нельзя — освободите занятый или оформите платный тариф."
     },
     "delete": "Удалить",
+    "deleteAction": "Удалить подписку",
+    "deleteWarning": "Подписка, привязанные устройства и настройки будут удалены безвозвратно.",
+    "deleteError": "Не удалось удалить подписку. Попробуйте ещё раз.",
+    "deleteSuccess": "Подписка удалена",
     "deleteTitle": "Удаление подписки",
     "get_config": "Получить конфиг",
     "loadError": "Не удалось загрузить подписку",
@@ -8161,8 +8166,12 @@
       "subtitle": "Распределение подписок по тарифам",
       "tariffName": "Тариф",
       "activeSubscriptions": "Активных",
+      "activePaidSubscriptions": "Активные платные",
       "trialSubscriptions": "Триал",
       "purchasedToday": "Сегодня",
+      "purchasedYesterday": "Вчера",
+      "purchasedThisWeek": "Эта неделя",
+      "purchasedThisMonth": "Этот месяц",
       "purchasedWeek": "Неделя",
       "purchasedMonth": "Месяц",
       "noTariffs": "Нет тарифов"
@@ -10479,7 +10488,8 @@
       "perWeek": "за неделю",
       "online": "Онлайн сейчас",
       "onNodes": "на {{count}} нодах",
-      "newFor": "Новых за {{period}}",
+      "registrationsFor": "Регистрации · {{period}}",
+      "registrationsYesterday": "Вчера по МСК · {{value}}",
       "trialToPaid": "Пробный → оплата",
       "revenueByDay": "Выручка по дням",
       "thisPeriod": "Этот период",
@@ -10495,6 +10505,8 @@
       "onlineN": "{{count}} онлайн",
       "notResponding": "не отвечает",
       "topCampaigns": "Топ кампаний",
+      "cardRecurring": "Автопродление с карты",
+      "cardRecurringUsers": "Пользователи с подключённым автосписанием",
       "regs": "{{count}} рег.",
       "uptime": "Аптайм",
       "bot": "Бот",

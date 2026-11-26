@@ -800,6 +800,10 @@
       "limitExplainedNoTopup_other": "طرح «{{name}}» ‏{{count}} ظرفیت دارد و همه پر است. یک ظرفیت را آزاد کنید."
     },
     "delete": "حذف",
+    "deleteAction": "حذف اشتراک",
+    "deleteWarning": "اشتراک، دستگاه‌های متصل و تنظیمات برای همیشه حذف می‌شوند.",
+    "deleteError": "حذف اشتراک انجام نشد. دوباره تلاش کنید.",
+    "deleteSuccess": "اشتراک حذف شد",
     "deleteTitle": "حذف اشتراک",
     "get_config": "دریافت پیکربندی",
     "loadError": "بارگذاری اشتراک ناموفق بود",
@@ -825,6 +829,7 @@
       "upgradeNow": "انتخاب طرح"
     },
     "trialUpgrade": {
+      "buyPaidPlan": "خرید طرح پولی",
       "description": "دوره آزمایشی شما به‌زودی به پایان می‌رسد. برای ادامه استفاده از VPN بدون محدودیت، یک تعرفه مناسب انتخاب کنید.",
       "title": "ارتقای اشتراک"
     },
@@ -8085,8 +8090,12 @@
     },
     "tariffs": {
       "activeSubscriptions": "اشتراک‌های فعال",
+      "activePaidSubscriptions": "اشتراک‌های پولی فعال",
       "purchasedMonth": "فروش ماه",
       "purchasedToday": "فروش امروز",
+      "purchasedYesterday": "دیروز",
+      "purchasedThisWeek": "این هفته",
+      "purchasedThisMonth": "این ماه",
       "purchasedWeek": "فروش هفته",
       "subtitle": "آمار به تفکیک تعرفه",
       "tariffName": "نام تعرفه",
@@ -10363,7 +10372,8 @@
       "perWeek": "this week",
       "online": "Online now",
       "onNodes": "on {{count}} nodes",
-      "newFor": "New, {{period}}",
+      "registrationsFor": "ثبت‌نام‌ها · {{period}}",
+      "registrationsYesterday": "دیروز به وقت مسکو · {{value}}",
       "trialToPaid": "Trial → paid",
       "revenueByDay": "Revenue by day",
       "thisPeriod": "This period",
@@ -10379,6 +10389,8 @@
       "onlineN": "{{count}} online",
       "notResponding": "not responding",
       "topCampaigns": "Top campaigns",
+      "cardRecurring": "تمدید خودکار با کارت",
+      "cardRecurringUsers": "کاربرانی که پرداخت خودکار با کارت را فعال کرده‌اند",
       "regs": "{{count}} sign-ups",
       "uptime": "Uptime",
       "bot": "Bot",

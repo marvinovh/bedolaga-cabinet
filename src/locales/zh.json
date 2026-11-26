@@ -769,6 +769,10 @@
       "noTopupHint": "试用订阅无法购买名额 — 请释放已占用的名额或改用付费套餐。"
     },
     "delete": "删除",
+    "deleteAction": "删除订阅",
+    "deleteWarning": "订阅、关联设备和设置将被永久删除。",
+    "deleteError": "无法删除订阅，请重试。",
+    "deleteSuccess": "订阅已删除",
     "deleteTitle": "删除订阅",
     "get_config": "获取配置",
     "loadError": "加载订阅失败",
@@ -794,6 +798,7 @@
       "upgradeNow": "选择套餐"
     },
     "trialUpgrade": {
+      "buyPaidPlan": "购买付费套餐",
       "description": "您的试用期即将结束。请选择合适的套餐，以继续无限制使用 VPN。",
       "title": "升级订阅"
     },
@@ -7959,8 +7964,12 @@
     },
     "tariffs": {
       "activeSubscriptions": "活跃订阅",
+      "activePaidSubscriptions": "活跃付费订阅",
       "purchasedMonth": "本月已售出",
       "purchasedToday": "今日已售出",
+      "purchasedYesterday": "昨天",
+      "purchasedThisWeek": "本周",
+      "purchasedThisMonth": "本月",
       "purchasedWeek": "本周已售出",
       "subtitle": "各套餐统计",
       "tariffName": "套餐名称",
@@ -10226,7 +10235,8 @@
       "perWeek": "this week",
       "online": "Online now",
       "onNodes": "on {{count}} nodes",
-      "newFor": "New, {{period}}",
+      "registrationsFor": "注册数 · {{period}}",
+      "registrationsYesterday": "昨天（莫斯科时间）· {{value}}",
       "trialToPaid": "Trial → paid",
       "revenueByDay": "Revenue by day",
       "thisPeriod": "This period",
@@ -10242,6 +10252,8 @@
       "onlineN": "{{count}} online",
       "notResponding": "not responding",
       "topCampaigns": "Top campaigns",
+      "cardRecurring": "银行卡自动续费",
+      "cardRecurringUsers": "已开通银行卡自动扣款的用户",
       "regs": "{{count}} sign-ups",
       "uptime": "Uptime",
       "bot": "Bot",

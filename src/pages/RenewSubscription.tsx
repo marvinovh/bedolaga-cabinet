@@ -1,6 +1,6 @@
 import { getLocalizedApiErrorMessage } from '../utils/api-error-display';
 import { isUncertainPurchaseOutcome } from '@/utils/api-error';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { Link, Navigate, useNavigate, useParams } from 'react-router';
@@ -67,9 +67,26 @@ export default function RenewSubscription() {
   });
   const balanceKopeks = purchaseOptions?.balance_kopeks ?? 0;
 
+  const renewalAttempt = useRef<{ signature: string; id: string; endDate: string } | null>(null);
   const renewMutation = useMutation({
     retry: false,
-    mutationFn: (periodDays: number) => subscriptionApi.renewSubscription(periodDays, subId),
+    mutationFn: (periodDays: number) => {
+      if (!subId || !subscription?.end_date) throw new Error(t('common.error'));
+      const signature = JSON.stringify([subId, periodDays, subscription.end_date]);
+      if (renewalAttempt.current?.signature !== signature) {
+        renewalAttempt.current = {
+          signature,
+          id: crypto.randomUUID(),
+          endDate: subscription.end_date,
+        };
+      }
+      return subscriptionApi.renewSubscription(
+        periodDays,
+        subId,
+        renewalAttempt.current.id,
+        renewalAttempt.current.endDate,
+      );
+    },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['subscription', subId] });
       queryClient.invalidateQueries({ queryKey: ['subscriptions-list'] });
@@ -81,6 +98,11 @@ export default function RenewSubscription() {
       if (isUncertainPurchaseOutcome(err)) {
         setError(t('subscription.purchaseOutcomeUnknown'));
         return;
+      }
+      if ((err as { response?: { status?: number } }).response?.status === 409) {
+        renewalAttempt.current = null;
+        queryClient.invalidateQueries({ queryKey: ['subscription', subId] });
+        queryClient.invalidateQueries({ queryKey: ['renewal-options', subId] });
       }
       const detail =
         err && typeof err === 'object' && 'response' in err

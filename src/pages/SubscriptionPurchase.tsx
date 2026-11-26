@@ -1,5 +1,5 @@
 import { resolveCisPayTarget } from '@/utils/cispayRecurring';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { useSearchParams } from 'react-router';
@@ -80,6 +80,15 @@ export default function SubscriptionPurchase() {
   const [selectedTariff, setSelectedTariff] = useState<Tariff | null>(null);
   const [selectedPeriodDays, setSelectedPeriodDays] = useState<number | undefined>();
   const [showTariffPurchase, setShowTariffPurchase] = useState(false);
+  useEffect(() => {
+    const tariffId = Number(searchParams.get('tariff'));
+    const tariff = tariffs.find((item) => item.id === tariffId);
+    if (tariff) {
+      setSelectedTariff(tariff);
+      setShowTariffPurchase(true);
+    }
+  }, [searchParams, purchaseOptions]);
+
   // (selectedTariffPeriod / customDays / customTrafficGb / useCustomDays /
   //  useCustomTraffic moved into <TariffPurchaseForm>; form remounts with
   //  fresh state via key=tariff.id when the parent picks a new tariff)

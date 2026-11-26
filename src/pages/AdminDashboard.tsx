@@ -34,6 +34,11 @@ export default function AdminDashboard() {
   const campaigns = extendedQuery.data?.topCampaigns ?? null;
   const payments = extendedQuery.data?.recentPayments ?? null;
   const systemInfo = extendedQuery.data?.sysInfo ?? null;
+  const richAppQuery = useQuery({
+    queryKey: ['admin-rich-app-stats'] as const,
+    queryFn: statsApi.getRichAppStats,
+    refetchInterval: 60_000,
+  });
 
   if (loading && !stats) {
     return (
@@ -68,9 +73,11 @@ export default function AdminDashboard() {
           payments={payments}
           campaigns={campaigns}
           systemInfo={systemInfo}
+          richAppStats={richAppQuery.data ?? null}
           onRefresh={() => {
             statsQuery.refetch();
             extendedQuery.refetch();
+            richAppQuery.refetch();
           }}
           refreshing={statsQuery.isFetching}
         />

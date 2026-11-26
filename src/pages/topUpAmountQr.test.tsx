@@ -69,12 +69,12 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-function renderPage() {
+function renderPage(entry = '/balance/top-up/cashera?amount=500') {
   return render(
     <QueryClientProvider
       client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
     >
-      <MemoryRouter initialEntries={['/balance/top-up/cashera?amount=500']}>
+      <MemoryRouter initialEntries={[entry]}>
         <Routes>
           <Route path="/balance/top-up/:methodId" element={<TopUpAmount />} />
         </Routes>
@@ -163,4 +163,41 @@ it('сохраняет настроенное имя метода на экра�
   await submit();
   await screen.findByTestId('topup-qr');
   expect(loadTopUpPendingInfo()?.method_name).toBe('Configured Gateway');
+});
+
+it('opens YooKassa checkout once without displaying the only card option', async () => {
+  const methods = await balanceApi.getPaymentMethods();
+  vi.mocked(balanceApi.getPaymentMethods).mockResolvedValueOnce(
+    methods.map((method) => ({
+      ...method,
+      id: 'yookassa',
+      name: 'YooKassa',
+      options: [{ id: 'bank_card', name: 'Карта' }],
+    })),
+  );
+  createTopUp.mockResolvedValue({
+    payment_id: 'yoo-test',
+    payment_url: 'https://example.com/pay',
+    amount_kopeks: 50000,
+    amount_rubles: 500,
+    status: 'pending',
+    expires_at: null,
+    qr_payload: 'https://qr.example/pay',
+  });
+  renderPage('/balance/top-up/yookassa?amount=500&checkout=1');
+  await waitFor(() => expect(createTopUp).toHaveBeenCalledWith(50000, 'yookassa', 'bank_card'));
+  await screen.findByTestId('topup-qr');
+  expect(createTopUp).toHaveBeenCalledTimes(1);
+  expect(screen.queryByRole('button', { name: 'Карта' })).toBeNull();
+  expect(screen.queryByText('balance.paymentMethod')).toBeNull();
+});
+
+it('shows only loading while an automatic payment is being created', async () => {
+  createTopUp.mockReturnValue(new Promise(() => {}));
+  renderPage('/balance/top-up/cashera?amount=500&checkout=1');
+  await waitFor(() => expect(createTopUp).toHaveBeenCalledOnce());
+  expect(screen.getByRole('status')).toBeTruthy();
+  expect(screen.queryByRole('spinbutton')).toBeNull();
+  expect(screen.queryByRole('heading', { name: 'Cashera' })).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Оплатить' })).toBeNull();
 });

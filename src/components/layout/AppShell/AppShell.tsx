@@ -137,6 +137,7 @@ export function AppShell({ children }: AppShellProps) {
         to={path}
         onClick={handleNavClick}
         aria-label={label}
+        data-onboarding-fallback={path === '/' ? 'welcome' : undefined}
         aria-current={active ? 'page' : undefined}
         className={cn(
           // Как на лендинге: обычный шрифт 15px, подчёркивание при наведении;

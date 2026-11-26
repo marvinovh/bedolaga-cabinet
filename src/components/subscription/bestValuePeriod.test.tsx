@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -42,14 +42,18 @@ vi.mock('react-i18next', () => ({
   initReactI18next: { type: '3rdParty', init: () => {} },
 }));
 
+const renewRequest = vi.hoisted(() => vi.fn().mockRejectedValue(new Error('retry')));
 const state = { options: [] as RenewalOption[] };
 
 vi.mock('@/api/subscription', () => ({
   subscriptionApi: {
     getRenewalOptions: () => Promise.resolve(state.options),
-    getSubscription: () => Promise.resolve({ subscription: { id: 42, tariff_name: 'Базовый' } }),
+    getSubscription: () =>
+      Promise.resolve({
+        subscription: { id: 42, tariff_name: 'Базовый', end_date: '2026-12-01T00:00:00Z' },
+      }),
     getPurchaseOptions: () => Promise.resolve({ balance_kopeks: 1_000_000 }),
-    renewSubscription: () => Promise.resolve({}),
+    renewSubscription: renewRequest,
   },
 }));
 
@@ -171,8 +175,8 @@ describe('выделенный тариф в списке', () => {
     const badges = await screen.findAllByText(ru('subscription.bestValue'));
     expect(badges).toHaveLength(1);
     expect(tariffCard('Про').contains(badges[0])).toBe(true);
-    expect(tariffCard('Про').className).toContain('border-2');
-    expect(tariffCard('Базовый').className).not.toContain('border-2');
+    expect(tariffCard('Про').className).toContain('rv-card-acc');
+    expect(tariffCard('Базовый').className).not.toContain('rv-card-acc');
   });
 
   it('текущий тариф важнее подсказки: двух рамок сразу не бывает', async () => {
@@ -180,6 +184,31 @@ describe('выделенный тариф в списке', () => {
     renderGrid([{ id: 2, name: 'Про', is_highlighted: true }], { currentTariffId: 2 });
 
     expect(screen.queryByText(ru('subscription.bestValue'))).toBeNull();
-    expect(tariffCard('Про').className).toContain('border-accent-500');
+    expect(tariffCard('Про').className).toContain('rv-card-acc');
   });
+});
+
+it('sends required renewal fields and retains operation identity on retry', async () => {
+  renewRequest.mockClear();
+  state.options = [option({ period_days: 30 })];
+  await renderRenew();
+  await screen.findByText(/^30 /);
+  fireEvent.click(cardFor(30));
+  fireEvent.click(screen.getByRole('button', { name: ru('subscription.extend') }));
+  await waitFor(() => expect(renewRequest).toHaveBeenCalledOnce());
+  expect(renewRequest.mock.calls[0]).toEqual([
+    30,
+    42,
+    expect.stringMatching(/^[0-9a-f-]{36}$/),
+    '2026-12-01T00:00:00Z',
+  ]);
+  await waitFor(() =>
+    expect(
+      (screen.getByRole('button', { name: ru('subscription.extend') }) as HTMLButtonElement)
+        .disabled,
+    ).toBe(false),
+  );
+  fireEvent.click(screen.getByRole('button', { name: ru('subscription.extend') }));
+  await waitFor(() => expect(renewRequest).toHaveBeenCalledTimes(2));
+  expect(renewRequest.mock.calls[1]).toEqual(renewRequest.mock.calls[0]);
 });

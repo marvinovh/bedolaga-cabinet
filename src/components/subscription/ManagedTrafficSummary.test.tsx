@@ -39,7 +39,47 @@ describe('managed traffic balances', () => {
         }}
       />,
     );
-    expect(screen.getAllByText('0 GB')).toHaveLength(2);
+    expect(screen.getAllByText('0 GB')).toHaveLength(1);
+  });
+  it('omits the breakdown when the main counter shows the entire tariff balance', () => {
+    const { container } = render(
+      <ManagedTrafficSummary
+        subscription={{
+          traffic_accounting_mode: 'managed',
+          traffic_remaining_gb: 67.5,
+          base_traffic_remaining_gb: 67.5,
+          next_traffic_refresh_at: '2027-01-01T00:00:00Z',
+          traffic_purchases: [],
+        }}
+        variant="breakdown"
+      />,
+    );
+    expect(container.textContent).toBe('');
+  });
+  it('preserves the tariff balance while an extra package still has traffic', () => {
+    render(
+      <ManagedTrafficSummary
+        subscription={{
+          traffic_accounting_mode: 'managed',
+          traffic_remaining_gb: 80,
+          base_traffic_remaining_gb: 80,
+          traffic_purchases: [
+            {
+              id: 1,
+              traffic_gb: 10,
+              remaining_gb: 1,
+              expires_at: '2027-01-01T00:00:00Z',
+              created_at: '2026-12-01T00:00:00Z',
+              days_remaining: 20,
+              progress_percent: 30,
+            },
+          ],
+        }}
+        variant="breakdown"
+      />,
+    );
+    expect(screen.getByText('Из них по тарифу')).toBeTruthy();
+    expect(screen.getByText('80 GB')).toBeTruthy();
   });
   it('shows total and base separately without adding base twice', () => {
     render(

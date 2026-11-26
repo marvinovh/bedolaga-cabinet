@@ -236,6 +236,9 @@ export interface TariffStatItem {
   active_subscriptions: number;
   trial_subscriptions: number;
   purchased_today: number;
+  purchased_yesterday?: number;
+  purchased_this_week?: number;
+  purchased_this_month?: number;
   purchased_week: number;
   purchased_month: number;
 }
@@ -252,6 +255,13 @@ export interface DashboardStats {
   servers: ServerStats;
   revenue_chart: RevenueData[];
   tariff_stats?: TariffStats;
+  card_recurring_users?: number;
+  registrations?: {
+    today: number;
+    yesterday: number;
+    last_7_days: number;
+    this_month: number;
+  };
 }
 
 export interface TopReferrerItem {
@@ -332,6 +342,13 @@ export interface SystemInfo {
 }
 
 export const statsApi = {
+  getRichAppStats: async (): Promise<{
+    total: number;
+    platforms: Record<'ios' | 'android' | 'macos' | 'windows' | 'linux', number>;
+  }> => {
+    const response = await apiClient.get('/cabinet/admin/stats/rich-app');
+    return response.data;
+  },
   // Get system info
   getSystemInfo: async (): Promise<SystemInfo> => {
     const response = await apiClient.get('/cabinet/admin/stats/system-info');

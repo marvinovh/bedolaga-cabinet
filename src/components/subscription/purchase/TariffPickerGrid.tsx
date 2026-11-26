@@ -242,7 +242,7 @@ export function TariffPickerGrid({
       >
         {(tariff.is_highlighted || isCurrent || owned) && (
           <span className="absolute -top-3 left-4 flex gap-1.5">
-            {tariff.is_highlighted && <BestValueBadge />}
+            {tariff.is_highlighted && !isCurrent && <BestValueBadge />}
             {owned && !isCurrent && <span className="rv-badge">{t('rv.pick.owned')}</span>}
             {isCurrent && (
               <span className="rv-badge rv-badge-lime">{t('subscription.currentTariff')}</span>

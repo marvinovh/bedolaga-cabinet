@@ -164,7 +164,9 @@ export const subscriptionApi = {
 
   renewSubscription: async (
     periodDays: number,
-    subscriptionId?: number,
+    subscriptionId: number,
+    operationId: string,
+    expectedEndDate: string,
   ): Promise<{
     message: string;
     new_end_date: string;
@@ -173,7 +175,12 @@ export const subscriptionApi = {
     const response = await apiClient.post(
       '/cabinet/subscription/renew',
       ...bodyWithSubId(
-        { period_days: periodDays, yandex_cid: getYandexCid() || undefined },
+        {
+          period_days: periodDays,
+          operation_id: operationId,
+          expected_end_date: expectedEndDate,
+          yandex_cid: getYandexCid() || undefined,
+        },
         subscriptionId,
       ),
     );

@@ -32,6 +32,7 @@ export function BalanceChip({ className, onAccent = false }: BalanceChipProps) {
   return (
     <Link
       to="/balance"
+      data-onboarding="balance"
       aria-label={t('nav.balance')}
       className={cn(
         'inline-flex min-h-[44px] shrink-0 items-center gap-2 rounded-full border-2 py-1.5 pl-3 pr-1.5 text-[15px] font-bold leading-none',

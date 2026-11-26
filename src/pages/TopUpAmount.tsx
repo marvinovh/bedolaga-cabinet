@@ -77,6 +77,16 @@ const sortOptionsWithSbpFirst = (options?: PaymentMethod['options']) => {
   });
 };
 
+function StartCheckoutPayment({ submit }: { submit: () => void }) {
+  const started = useRef(false);
+  useEffect(() => {
+    if (started.current) return;
+    started.current = true;
+    submit();
+  }, [submit]);
+  return null;
+}
+
 export default function TopUpAmount() {
   const { t } = useTranslation();
   const navigate = useNavigate();
@@ -89,6 +99,7 @@ export default function TopUpAmount() {
   const inputRef = useRef<HTMLInputElement>(null);
 
   const returnTo = searchParams.get('returnTo');
+  const isCheckout = searchParams.get('checkout') === '1';
   const initialAmountRubles = searchParams.get('amount')
     ? parseFloat(searchParams.get('amount')!)
     : undefined;
@@ -254,6 +265,7 @@ export default function TopUpAmount() {
             method_name: displayName,
             payment_id: data.payment_id,
             created_at: Date.now(),
+            return_to: returnTo ? getSafeRedirectPath(returnTo) : undefined,
           });
         }
 
@@ -285,6 +297,7 @@ export default function TopUpAmount() {
           // when it hands off to a bank app via a custom scheme (SBP) — Android shows
           // ERR_UNKNOWN_URL_SCHEME, iOS opens nothing (bug #654272). Open externally there;
           // on web keep same-tab navigation.
+          setPaymentUrl(redirectUrl);
           openPaymentUrl(redirectUrl, platform, openLink);
           return;
         }
@@ -328,6 +341,8 @@ export default function TopUpAmount() {
   }
 
   const hasOptions = method.options && method.options.length > 0;
+  const needsOptionChoice = (method.options?.length ?? 0) > 1;
+  const optionReady = !hasOptions || Boolean(selectedOption);
   const orderedOptions = sortOptionsWithSbpFirst(method.options);
   const selectedOptionMinimum =
     method.options?.find((option) => option.id === selectedOption)?.min_amount_kopeks ?? 0;
@@ -339,6 +354,7 @@ export default function TopUpAmount() {
     method.name || t(`balance.paymentMethods.${methodKey}.name`, { defaultValue: '' });
 
   const handleSubmit = () => {
+    if (topUpMutation.isPending || starsPaymentMutation.isPending || paymentUrl) return;
     setError(null);
     setPaymentUrl(null);
     setQrPayload(null);
@@ -445,6 +461,27 @@ export default function TopUpAmount() {
     }
   };
 
+  const automaticCheckout = isCheckout && !needsOptionChoice && method.id !== 'antilopay';
+  if (automaticCheckout && !error && !qrPayload) {
+    return (
+      <div className="mx-auto flex max-w-lg flex-col items-center gap-5 py-12">
+        {optionReady && <StartCheckoutPayment key={method.id} submit={handleSubmit} />}
+        <div role="status" className="flex items-center gap-3 text-dark-400">
+          <span
+            aria-hidden="true"
+            className="h-5 w-5 animate-spin rounded-full border-2 border-current border-t-transparent"
+          />
+          {t('common.loading')}
+        </div>
+        {paymentUrl && (
+          <button type="button" className="btn-primary" onClick={handleOpenPayment}>
+            {t('landing.pay', 'Оплатить')}
+          </button>
+        )}
+      </div>
+    );
+  }
+
   return (
     <motion.div
       className="mx-auto max-w-lg space-y-5"
@@ -474,7 +511,7 @@ export default function TopUpAmount() {
       </motion.div>
 
       {/* Payment options (if any) */}
-      {hasOptions && orderedOptions.length > 0 && (
+      {needsOptionChoice && (
         <motion.div variants={staggerItem} className="space-y-2">
           <label className="text-sm font-medium text-dark-400">{t('balance.paymentMethod')}</label>
           <div className="grid grid-cols-2 gap-2">
@@ -530,7 +567,9 @@ export default function TopUpAmount() {
 
       {/* Amount input + Submit button - inline */}
       <motion.div variants={staggerItem} className="space-y-2">
-        <label className="text-sm font-medium text-dark-400">{t('balance.enterAmount')}</label>
+        <label className="text-sm font-medium text-dark-400">
+          {isCheckout ? t('subscription.total') : t('balance.enterAmount')}
+        </label>
         <div className="flex gap-2">
           <div
             className={`relative flex-1 rounded-2xl transition-all duration-200 ${
@@ -545,6 +584,7 @@ export default function TopUpAmount() {
               inputMode="decimal"
               enterKeyHint="done"
               value={amount}
+              readOnly={isCheckout}
               onChange={(e) => {
                 setAmount(e.target.value);
                 setQuickRub(null);
@@ -582,7 +622,7 @@ export default function TopUpAmount() {
             ) : (
               <>
                 <SparklesIcon className="h-4 w-4" />
-                <span>{t('balance.topUp')}</span>
+                <span>{isCheckout ? t('landing.pay', 'Оплатить') : t('balance.topUp')}</span>
               </>
             )}
           </button>
@@ -590,7 +630,7 @@ export default function TopUpAmount() {
       </motion.div>
 
       {/* Quick amount buttons */}
-      {quickAmounts.length > 0 && (
+      {!isCheckout && quickAmounts.length > 0 && (
         <motion.div variants={staggerItem} className="grid grid-cols-2 gap-2 sm:grid-cols-4">
           {quickAmounts.map((a) => {
             const val = getQuickValue(a);

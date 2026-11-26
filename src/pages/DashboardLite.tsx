@@ -4,7 +4,7 @@ import ManagedTrafficSummary from '@/components/subscription/ManagedTrafficSumma
 import { useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
-import { Link } from 'react-router';
+import { Link, useNavigate } from 'react-router';
 
 import { balanceApi } from '@/api/balance';
 import { subscriptionApi } from '@/api/subscription';
@@ -35,6 +35,7 @@ const PRIMARY_ACTION_CLASS =
  * оператора, и откатиться он должен мгновенно.
  */
 export default function DashboardLite() {
+  const navigate = useNavigate();
   const { t } = useTranslation();
   const { formatAmount, currencySymbol } = useCurrency();
 
@@ -102,11 +103,12 @@ export default function DashboardLite() {
 
   const activateTrial = useMutation({
     mutationFn: () => subscriptionApi.activateTrial(),
-    onSuccess: () => {
+    onSuccess: (activatedSubscription) => {
       setTrialError(null);
       for (const key of ['subscription', 'subscriptions-list', 'trial-info', 'balance']) {
         queryClient.invalidateQueries({ queryKey: [key] });
       }
+      navigate(`/connection?sub=${activatedSubscription.id}`);
     },
     onError: (error: unknown) => {
       setTrialError(getLocalizedApiErrorMessage(error, t('common.error'), t));

@@ -162,7 +162,7 @@ export default function Dashboard() {
 
   const activateTrialMutation = useMutation({
     mutationFn: () => subscriptionApi.activateTrial(),
-    onSuccess: () => {
+    onSuccess: (activatedSubscription) => {
       setTrialError(null);
       queryClient.invalidateQueries({ queryKey: ['subscription'] });
       queryClient.invalidateQueries({ queryKey: ['subscriptions-list'] });
@@ -170,6 +170,7 @@ export default function Dashboard() {
       queryClient.invalidateQueries({ queryKey: ['balance'] });
       queryClient.invalidateQueries({ queryKey: ['purchase-options'] });
       refreshUser();
+      navigate(`/connection?sub=${activatedSubscription.id}`);
     },
     onError: (error: unknown) => {
       setTrialError(getLocalizedApiErrorMessage(error, t('common.error'), t));

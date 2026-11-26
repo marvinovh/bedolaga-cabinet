@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { MemoryRouter } from 'react-router';
+import { MemoryRouter, useLocation } from 'react-router';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { PlatformProvider } from '@/platform/PlatformProvider';
 import type { Tariff } from '@/types';
@@ -59,6 +59,11 @@ afterEach(() => {
   vi.clearAllMocks();
 });
 
+function CheckoutLocation() {
+  const location = useLocation();
+  return <output data-testid="checkout-location">{location.pathname + location.search}</output>;
+}
+
 function show(supported = true, daily = false, deviceLimit = 1) {
   const tariff = {
     id: 7,
@@ -77,6 +82,7 @@ function show(supported = true, daily = false, deviceLimit = 1) {
     >
       <PlatformProvider>
         <MemoryRouter>
+          <CheckoutLocation />
           <TariffPurchaseForm
             tariff={tariff}
             subscriptionId={undefined}
@@ -94,7 +100,7 @@ it('sends the selected devices and matching server quote; retries retain checkou
   show();
   const input = await screen.findByRole('combobox');
   fireEvent.change(input, { target: { value: '3' } });
-  const buy = screen.getByRole('button', { name: 'subscription.purchase' });
+  const buy = screen.getByRole('button', { name: 'rv.pay.payBtn' });
   await waitFor(() => expect((buy as HTMLButtonElement).disabled).toBe(false));
   fireEvent.click(buy);
   await waitFor(() => expect(api.purchaseTariff).toHaveBeenCalled());
@@ -117,7 +123,7 @@ it('blocks payment while the changed device price is loading', async () => {
   api.previewTariffPurchase.mockImplementation(() => new Promise(() => {}));
   fireEvent.change(input, { target: { value: '4' } });
   expect(
-    (screen.getByRole('button', { name: 'subscription.purchase' }) as HTMLButtonElement).disabled,
+    (screen.getByRole('button', { name: 'rv.pay.payBtn' }) as HTMLButtonElement).disabled,
   ).toBe(true);
   expect(api.purchaseTariff).not.toHaveBeenCalled();
 });
@@ -131,7 +137,7 @@ it('keeps legacy backend compatibility without showing an unsupported selector',
 it('can retry an uncertain payment without requiring another quote', async () => {
   show();
   await screen.findByRole('combobox');
-  const buy = screen.getByRole('button', { name: 'subscription.purchase' });
+  const buy = screen.getByRole('button', { name: 'rv.pay.payBtn' });
   await waitFor(() => expect((buy as HTMLButtonElement).disabled).toBe(false));
   api.previewTariffPurchase.mockRejectedValue({ response: { status: 409 } });
   fireEvent.click(buy);
@@ -178,7 +184,7 @@ it('shows a one-time daily offer separately from future daily charges after chan
   await screen.findByText(/subscription.dailyPurchase.nextCharge: 11/);
   expect(screen.getByText('subscription.dailyPurchase.firstCharge')).toBeTruthy();
   expect(screen.queryByText('subscription.dailyPurchase.costPerDay')).toBeNull();
-  expect(screen.getByText(/5[.,]5/)).toBeTruthy();
+  expect(screen.getAllByText(/5[.,]5/).length).toBeGreaterThan(0);
 });
 
 it('lets the user correct an invalid device count while blocking payment', async () => {
@@ -194,19 +200,19 @@ it('lets the user correct an invalid device count while blocking payment', async
   fireEvent.change(input, { target: { value: '0' } });
   expect((input as HTMLInputElement).disabled).toBe(false);
   expect(
-    (screen.getByRole('button', { name: 'subscription.purchase' }) as HTMLButtonElement).disabled,
+    (screen.getByRole('button', { name: 'rv.pay.payBtn' }) as HTMLButtonElement).disabled,
   ).toBe(true);
   fireEvent.change(input, { target: { value: '3' } });
   await waitFor(() =>
     expect(
-      (screen.getByRole('button', { name: 'subscription.purchase' }) as HTMLButtonElement).disabled,
+      (screen.getByRole('button', { name: 'rv.pay.payBtn' }) as HTMLButtonElement).disabled,
     ).toBe(false),
   );
 });
 
 it('retains the last total and all price rows during a delayed recalculation', async () => {
   show();
-  const buy = screen.getByRole('button', { name: 'subscription.purchase' });
+  const buy = screen.getByRole('button', { name: 'rv.pay.payBtn' });
   await waitFor(() => expect((buy as HTMLButtonElement).disabled).toBe(false));
   const total = screen.getByTestId('tariff-purchase-total');
   const previous = total.textContent;
@@ -221,7 +227,7 @@ it('retains the last total and all price rows during a delayed recalculation', a
 
 it('uses the shared Skeleton to cover the old total while recalculating', async () => {
   show();
-  const buy = screen.getByRole('button', { name: 'subscription.purchase' });
+  const buy = screen.getByRole('button', { name: 'rv.pay.payBtn' });
   await waitFor(() => expect((buy as HTMLButtonElement).disabled).toBe(false));
   api.previewTariffPurchase.mockImplementation(() => new Promise(() => {}));
   fireEvent.change(screen.getByRole('combobox'), { target: { value: '4' } });
@@ -253,7 +259,7 @@ it.each([false, true])(
     expect(screen.queryByRole('combobox')).toBeNull();
     expect(screen.queryByRole('spinbutton')).toBeNull();
     const buy = screen.getByRole('button', {
-      name: daily ? 'subscription.dailyPurchase.activate' : 'subscription.purchase',
+      name: daily ? 'subscription.dailyPurchase.activate' : 'rv.pay.payBtn',
     });
     await waitFor(() => expect((buy as HTMLButtonElement).disabled).toBe(false));
     fireEvent.click(buy);
@@ -266,3 +272,42 @@ it.each([false, true])(
     ).toBe(true);
   },
 );
+
+it('opens payment with the exact missing amount only after the server saves the order', async () => {
+  api.purchaseTariff.mockRejectedValue({
+    response: {
+      status: 402,
+      data: { detail: { code: 'insufficient_funds', cart_saved: true, missing_amount: 12345 } },
+    },
+  });
+  show();
+  const button = await screen.findByRole('button', { name: 'rv.pay.payBtn' });
+  await waitFor(() => expect((button as HTMLButtonElement).disabled).toBe(false));
+  fireEvent.click(button);
+  await waitFor(() =>
+    expect(screen.getByTestId('checkout-location').textContent).toContain('/balance/top-up?'),
+  );
+  const query = new URLSearchParams(
+    screen.getByTestId('checkout-location').textContent!.split('?')[1],
+  );
+  expect(query.get('amount')).toBe('123.45');
+  expect(query.get('checkout')).toBe('1');
+  expect(screen.queryByText('balance.insufficientFunds')).toBeNull();
+  expect(query.get('returnTo')).toBe('/subscriptions');
+});
+
+it('keeps the order screen when saving the order failed', async () => {
+  api.purchaseTariff.mockRejectedValue({
+    response: {
+      status: 402,
+      data: { detail: { code: 'insufficient_funds', cart_saved: false, missing_amount: 12345 } },
+    },
+  });
+  show();
+  const button = await screen.findByRole('button', { name: 'rv.pay.payBtn' });
+  await waitFor(() => expect((button as HTMLButtonElement).disabled).toBe(false));
+  fireEvent.click(button);
+  await waitFor(() => expect(api.purchaseTariff).toHaveBeenCalledOnce());
+  await waitFor(() => expect((button as HTMLButtonElement).disabled).toBe(false));
+  expect(screen.getByTestId('checkout-location').textContent).toBe('/');
+});

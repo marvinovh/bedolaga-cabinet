@@ -28,13 +28,14 @@ function relTime(iso: string, t: (k: string, o?: Record<string, unknown>) => str
 
 /**
  * Админка → «Статистика» (макет «A1 · Статистика»): KPI, выручка по дням,
- * ноды, последние платежи, топ кампаний.
+ * ноды, последние платежи, топ кампаний, автопродление с карты.
  */
 export function RvAdminOverview({
   stats,
   payments,
   campaigns,
   systemInfo,
+  richAppStats,
   onRefresh,
   refreshing,
 }: {
@@ -42,6 +43,7 @@ export function RvAdminOverview({
   payments: RecentPaymentsResponse | null;
   campaigns: TopCampaignsResponse | null;
   systemInfo: SystemInfo | null;
+  richAppStats: { total: number; platforms: Record<'ios' | 'android' | 'macos' | 'windows' | 'linux', number> } | null;
   onRefresh: () => void;
   refreshing?: boolean;
 }) {
@@ -49,6 +51,9 @@ export function RvAdminOverview({
   const { formatAmount, currencySymbol } = useCurrency();
   const [period, setPeriod] = useState<Period>(1);
   const [hover, setHover] = useState<number | null>(null);
+  const [pushOpen, setPushOpen] = useState(false);
+  const [pushTitle, setPushTitle] = useState('');
+  const [pushBody, setPushBody] = useState('');
 
   const chart = stats.revenue_chart ?? [];
   // «Этот месяц» — дни с 1-го числа; сравнение — с тем же числом дней до них.
@@ -71,12 +76,13 @@ export function RvAdminOverview({
   const prevRevenue = sum(prev);
   const revDelta =
     prevRevenue > 0 ? Math.round(((sum(cur) - prevRevenue) / prevRevenue) * 100) : null;
-  const newSubs =
+  const { registrations } = stats;
+  const newRegistrations =
     period === 1
-      ? stats.subscriptions.purchased_today
+      ? registrations?.today
       : period === 7
-        ? stats.subscriptions.purchased_week
-        : stats.subscriptions.purchased_month;
+        ? registrations?.last_7_days
+        : registrations?.this_month;
   const rub = (v: number) => `${formatAmount(v, 0)} ${currencySymbol}`;
 
   const bars = chart.slice(-Math.max(14, span * 2));
@@ -87,6 +93,8 @@ export function RvAdminOverview({
   const maxOnline = Math.max(1, ...nodes.map((n) => n.users_online));
   const topCampaigns = (campaigns?.campaigns ?? []).slice(0, 3);
   const maxReg = Math.max(1, ...topCampaigns.map((c) => c.registrations));
+  const tariffs = stats.tariff_stats?.tariffs ?? [];
+  const tariffCountFormat = new Intl.NumberFormat(uiLocale());
   const uptime = systemInfo ? Math.floor(systemInfo.uptime_seconds / 86400) : null;
 
   const kpis = [
@@ -114,10 +122,15 @@ export function RvAdminOverview({
       neutral: true,
     },
     {
-      k: t('rv.adm.newFor', { period: t(`rv.adm.p${period}`) }),
-      n: newSubs.toLocaleString(uiLocale()),
-      d: '',
-      up: true,
+      k: t('rv.adm.registrationsFor', { period: t(`rv.adm.p${period}`) }),
+      n: newRegistrations?.toLocaleString(uiLocale()) ?? '—',
+      d:
+        period === 1 && registrations
+          ? t('rv.adm.registrationsYesterday', {
+              value: registrations.yesterday.toLocaleString(uiLocale()),
+            })
+          : '',
+      neutral: true,
     },
     {
       k: t('rv.adm.revenue', { period: t('rv.adm.pmonth') }),
@@ -368,6 +381,42 @@ export function RvAdminOverview({
             </div>
           </section>
 
+          <section className="bento-card !p-5" aria-labelledby="rich-app-title">
+            <h2 id="rich-app-title" className="rv-d text-[30px] text-dark-100">RICH VPN App</h2>
+            <p className="mt-1 text-sm text-dark-400">Пользователи, импортировавшие подписку через приложение</p>
+            <p className="rv-d mt-4 text-[48px] leading-none tabular-nums text-accent-400">
+              {richAppStats?.total.toLocaleString(uiLocale()) ?? '—'}
+            </p>
+            <div className="mt-4 grid grid-cols-3 gap-x-3 gap-y-2 text-sm text-dark-300">
+              {(['ios', 'android', 'macos', 'windows', 'linux'] as const).map((platform) => (
+                <div key={platform}>
+                  <span className="block text-xs uppercase text-dark-400">{platform === 'macos' ? 'macOS' : platform === 'ios' ? 'iOS' : platform}</span>
+                  <b className="tabular-nums text-dark-100">{richAppStats?.platforms[platform].toLocaleString(uiLocale()) ?? '—'}</b>
+                </div>
+              ))}
+            </div>
+            <button type="button" className="btn-primary mt-5 w-full" onClick={() => setPushOpen(true)}>
+              Сделать пуш-уведомление
+            </button>
+          </section>
+
+          {pushOpen && (
+            <div className="fixed inset-0 z-50 grid place-items-center bg-black/70 p-4" role="presentation" onMouseDown={() => setPushOpen(false)}>
+              <section role="dialog" aria-modal="true" aria-labelledby="rich-push-title" className="bento-card w-full max-w-md !p-6" onMouseDown={(event) => event.stopPropagation()}>
+                <h2 id="rich-push-title" className="rv-d text-[30px] text-dark-100">Пуш-уведомление</h2>
+                <label className="mt-5 block text-sm text-dark-300" htmlFor="rich-push-heading">Заголовок</label>
+                <input id="rich-push-heading" className="mt-1 w-full rounded-xl border border-dark-600 bg-dark-800 p-3 text-dark-100" maxLength={100} value={pushTitle} onChange={(event) => setPushTitle(event.target.value)} />
+                <label className="mt-4 block text-sm text-dark-300" htmlFor="rich-push-body">Текст</label>
+                <textarea id="rich-push-body" className="mt-1 min-h-28 w-full rounded-xl border border-dark-600 bg-dark-800 p-3 text-dark-100" maxLength={500} value={pushBody} onChange={(event) => setPushBody(event.target.value)} />
+                <p className="mt-3 text-sm text-dark-400">Отправка станет доступна после подключения ключа APNs и регистрации устройств приложения.</p>
+                <div className="mt-5 flex justify-end gap-3">
+                  <button type="button" className="btn-secondary" onClick={() => setPushOpen(false)}>Закрыть</button>
+                  <button type="button" className="btn-primary" disabled>Отправить</button>
+                </div>
+              </section>
+            </div>
+          )}
+
           <section className="bento-card !p-5">
             <h2 className="rv-d text-[30px] text-dark-100">{t('rv.adm.topCampaigns')}</h2>
             <div className="mt-3 space-y-3">
@@ -405,8 +454,92 @@ export function RvAdminOverview({
               </div>
             </div>
           </section>
+
+          <section aria-labelledby="card-recurring-title" className="bento-card !p-5">
+            <h2 id="card-recurring-title" className="rv-d text-[30px] text-dark-100">
+              {t('rv.adm.cardRecurring')}
+            </h2>
+            {stats.card_recurring_users == null ? (
+              <p className="mt-2 text-sm text-dark-400">{t('common.noData')}</p>
+            ) : (
+              <>
+                <p className="rv-d mt-2 text-[40px] leading-none tabular-nums text-accent-400">
+                  {stats.card_recurring_users.toLocaleString(uiLocale())}
+                </p>
+                <p className="mt-2 text-sm text-dark-400">{t('rv.adm.cardRecurringUsers')}</p>
+              </>
+            )}
+          </section>
         </div>
       </div>
+      <section aria-labelledby="tariff-stats-title">
+        <h2 id="tariff-stats-title" className="rv-d text-[40px] text-dark-100">
+          {t('adminDashboard.tariffs.title')}
+        </h2>
+        {tariffs.length > 0 ? (
+          <div
+            role="group"
+            aria-labelledby="tariff-stats-title"
+            tabIndex={0}
+            className="rv-tbox mt-3 w-fit max-w-full focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent-400"
+          >
+            <table aria-labelledby="tariff-stats-title" className="rv-tbl !w-auto">
+              <thead>
+                <tr>
+                  <th scope="col" className="!text-start">
+                    {t('adminDashboard.tariffs.tariffName')}
+                  </th>
+                  <th scope="col" className="!text-start">
+                    {t('adminDashboard.tariffs.activePaidSubscriptions')}
+                  </th>
+                  <th scope="col" className="!text-start">
+                    {t('adminDashboard.tariffs.purchasedToday')}
+                  </th>
+                  <th scope="col" className="!text-start">
+                    {t('adminDashboard.tariffs.purchasedYesterday')}
+                  </th>
+                  <th scope="col" className="!text-start">
+                    {t('adminDashboard.tariffs.purchasedThisWeek')}
+                  </th>
+                  <th scope="col" className="!text-start">
+                    {t('adminDashboard.tariffs.purchasedThisMonth')}
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {tariffs.map((tariff) => (
+                  <tr key={tariff.tariff_id}>
+                    <td className="min-w-24 max-w-48 font-bold text-dark-100 [overflow-wrap:anywhere]">
+                      {tariff.tariff_name}
+                    </td>
+                    <td className="text-start font-bold tabular-nums text-dark-100">
+                      {tariffCountFormat.format(
+                        Math.max(0, tariff.active_subscriptions - tariff.trial_subscriptions),
+                      )}
+                    </td>
+                    {(
+                      [
+                        ['today', tariff.purchased_today],
+                        ['yesterday', tariff.purchased_yesterday],
+                        ['week', tariff.purchased_this_week],
+                        ['month', tariff.purchased_this_month],
+                      ] as const
+                    ).map(([period, count]) => (
+                      <td key={period} className="text-start tabular-nums text-dark-100">
+                        {count == null ? '—' : tariffCountFormat.format(count)}
+                      </td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        ) : (
+          <p className="mt-3 text-sm text-dark-400">
+            {t(stats.tariff_stats ? 'adminDashboard.tariffs.noTariffs' : 'common.noData')}
+          </p>
+        )}
+      </section>
     </div>
   );
 }
