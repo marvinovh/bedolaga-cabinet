@@ -328,47 +328,43 @@ export default function AdminSalesStats() {
             {funnel.map((step, index) => {
               const isLargestDrop = step.key === biggestFunnelDrop?.key;
               return (
-                <div key={step.key} className="rounded-xl bg-[var(--rv-s2)] p-3.5">
-                  <div className="flex items-center justify-between gap-3">
-                    <span className="min-w-0 truncate text-sm font-bold text-dark-100">
-                      <span className="mr-2 text-dark-400">{index + 1}.</span>
-                      {step.label}
-                    </span>
-                    <strong className="rv-num shrink-0 text-xl text-dark-100">
-                      {number(step.value)}
-                    </strong>
-                  </div>
-                  <div className="mt-2 h-2.5 overflow-hidden rounded-full bg-dark-800">
-                    <div
-                      className={cn(
-                        'h-full rounded-full transition-all',
-                        isLargestDrop
-                          ? 'bg-gradient-to-r from-rose-500 to-pink-300'
-                          : 'bg-gradient-to-r from-orange-500 to-amber-300',
-                      )}
-                      style={{ width: `${Math.max(3, (step.value / funnelMax) * 100)}%` }}
-                    />
-                  </div>
-                  <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] font-medium text-dark-400">
-                    <span>
-                      {index === 0
-                        ? t('rv.sl.funnelBaseline')
-                        : t('rv.sl.funnelStepRate', {
-                            percent: step.stepRate === null ? '—' : percent(step.stepRate),
-                          })}
-                    </span>
-                    {step.fromStart !== null && (
+                <div key={step.key} className="rv-row !min-h-0 !items-stretch !gap-3 !px-0 !py-3.5">
+                  <span className="mt-0.5 grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-[var(--rv-s3)] text-xs font-bold text-dark-300">
+                    {index + 1}
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center justify-between gap-3">
+                      <span className="min-w-0 text-sm font-bold text-dark-100">{step.label}</span>
+                      <strong className="rv-num shrink-0 text-xl text-dark-100">
+                        {number(step.value)}
+                      </strong>
+                    </div>
+                    <div className={cn('rv-meter mt-2 !h-2', isLargestDrop && 'rv-bad')}>
+                      <i style={{ width: `${Math.max(3, (step.value / funnelMax) * 100)}%` }} />
+                    </div>
+                    <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] font-medium text-dark-400">
                       <span>
-                        {t('rv.sl.funnelFromStart', { percent: percent(step.fromStart) })}
+                        {index === 0
+                          ? t('rv.sl.funnelBaseline')
+                          : t('rv.sl.funnelStepRate', {
+                              percent: step.stepRate === null ? '—' : percent(step.stepRate),
+                            })}
                       </span>
-                    )}
-                    {step.delta !== null && (
-                      <span className={step.delta < 0 ? 'text-[var(--rv-bad)]' : 'text-accent-400'}>
-                        {t(step.delta < 0 ? 'rv.sl.funnelDeltaDown' : 'rv.sl.funnelDeltaUp', {
-                          count: number(Math.abs(step.delta)),
-                        })}
-                      </span>
-                    )}
+                      {step.fromStart !== null && (
+                        <span>
+                          {t('rv.sl.funnelFromStart', { percent: percent(step.fromStart) })}
+                        </span>
+                      )}
+                      {step.delta !== null && (
+                        <span
+                          className={step.delta < 0 ? 'text-[var(--rv-bad)]' : 'text-accent-400'}
+                        >
+                          {t(step.delta < 0 ? 'rv.sl.funnelDeltaDown' : 'rv.sl.funnelDeltaUp', {
+                            count: number(Math.abs(step.delta)),
+                          })}
+                        </span>
+                      )}
+                    </div>
                   </div>
                 </div>
               );
@@ -376,17 +372,15 @@ export default function AdminSalesStats() {
           </div>
 
           <div className="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-2">
-            <div className="rounded-xl border border-dark-700/70 px-3.5 py-3">
-              <span className="block text-xs text-dark-400">
-                {t('rv.sl.funnelTrialConversion')}
-              </span>
-              <strong className="rv-num mt-1 block text-2xl text-dark-100">
+            <div className="rv-kpi !p-3.5">
+              <span className="k block">{t('rv.sl.funnelTrialConversion')}</span>
+              <strong className="n !mt-2 !text-[30px]">
                 {percent(trials?.conversion_rate ?? summary?.trial_to_paid_conversion ?? 0)}
               </strong>
             </div>
-            <div className="rounded-xl border border-dark-700/70 px-3.5 py-3">
-              <span className="block text-xs text-dark-400">{t('rv.sl.funnelRenewalRate')}</span>
-              <strong className="rv-num mt-1 block text-2xl text-dark-100">
+            <div className="rv-kpi !p-3.5">
+              <span className="k block">{t('rv.sl.funnelRenewalRate')}</span>
+              <strong className="n !mt-2 !text-[30px]">
                 {percent(renewals?.renewal_rate ?? 0)}
               </strong>
             </div>
@@ -440,22 +434,21 @@ export default function AdminSalesStats() {
 
         <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4">
           {[
-            { label: t('rv.sl.paymentAttempts'), value: paymentAttempts },
-            { label: t('rv.sl.paymentPaid'), value: paymentPaid },
+            { label: t('rv.sl.paymentAttempts'), value: paymentAttempts, accent: false },
+            { label: t('rv.sl.paymentPaid'), value: paymentPaid, accent: true },
             { label: t('rv.sl.paymentNotCompleted'), value: paymentNotCompleted },
             {
               label: t('rv.sl.paymentProcessingErrors'),
               value: health?.failed_purchases ?? 0,
               hint: t('rv.sl.paymentProcessingErrorsHint'),
+              accent: false,
             },
           ].map((item) => (
-            <div key={item.label} className="rounded-xl bg-[var(--rv-s2)] px-3.5 py-3">
-              <span className="block min-h-8 text-xs leading-snug text-dark-400" title={item.hint}>
+            <div key={item.label} className={cn('rv-kpi !p-3.5', item.accent && 'acc')}>
+              <span className="k block min-h-8 leading-snug" title={item.hint}>
                 {item.label}
               </span>
-              <strong className="rv-num mt-1 block text-2xl text-dark-100">
-                {number(item.value)}
-              </strong>
+              <strong className="n !mt-2 !text-[30px]">{number(item.value)}</strong>
             </div>
           ))}
         </div>
@@ -466,31 +459,34 @@ export default function AdminSalesStats() {
             <div className="mt-3 flex flex-col gap-3">
               {gatewayRows.map((gateway) => {
                 const notCompleted = Math.max(0, gateway.total - gateway.paid);
-                const succeededWidth = gateway.total > 0 ? (gateway.paid / gateway.total) * 100 : 0;
                 return (
-                  <div key={gateway.method}>
-                    <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-xs">
-                      <span className="font-bold text-dark-100">{methodLabel(gateway.method)}</span>
-                      <span className="text-dark-400">
-                        {t('rv.sl.gatewayPaid', { count: number(gateway.paid) })} ·{' '}
-                        {t('rv.sl.gatewayNotCompleted', { count: number(notCompleted) })} ·{' '}
-                        {percent(gateway.success_rate)}
-                      </span>
-                    </div>
-                    <div className="mt-1.5 h-2 overflow-hidden rounded-full bg-dark-800">
-                      <div
-                        className="h-full rounded-full bg-gradient-to-r from-orange-500 to-amber-300"
-                        style={{ width: `${Math.max(2, (gateway.total / gatewayMax) * 100)}%` }}
-                      >
-                        <div
-                          className="h-full rounded-full bg-emerald-400/70"
-                          style={{ width: `${succeededWidth}%` }}
+                  <div
+                    key={gateway.method}
+                    className="rv-row !min-h-0 !items-start !gap-4 !px-0 !py-3"
+                  >
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-xs">
+                        <span className="font-bold text-dark-100">
+                          {methodLabel(gateway.method)}
+                        </span>
+                        <span className="text-dark-400">
+                          {t('rv.sl.gatewayPaid', { count: number(gateway.paid) })} ·{' '}
+                          {t('rv.sl.gatewayNotCompleted', { count: number(notCompleted) })} ·{' '}
+                          {percent(gateway.success_rate)}
+                        </span>
+                      </div>
+                      <div className="rv-meter mt-2 !h-2">
+                        <i
+                          style={{ width: `${Math.max(2, (gateway.total / gatewayMax) * 100)}%` }}
                         />
                       </div>
+                      <div className="mt-1.5 flex items-center justify-between gap-3 text-[10px] text-dark-500">
+                        <span>{t('rv.sl.gatewayAttempts', { count: number(gateway.total) })}</span>
+                        <span>
+                          {t('rv.sl.success', { percent: Math.round(gateway.success_rate) })}
+                        </span>
+                      </div>
                     </div>
-                    <span className="mt-1 block text-[10px] text-dark-500">
-                      {t('rv.sl.gatewayAttempts', { count: number(gateway.total) })}
-                    </span>
                   </div>
                 );
               })}
