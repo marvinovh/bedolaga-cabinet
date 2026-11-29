@@ -193,6 +193,95 @@ export default function Balance() {
         </section>
       </motion.div>
 
+      {/* Promo Code Section */}
+      <motion.div variants={staggerItem}>
+        <Card>
+          <h2 className="mb-3 text-lg font-bold text-dark-100">{t('balance.promocode.title')}</h2>
+          {/* На телефоне поле во всю ширину, кнопка под ним: рядом с «Активировать»
+              подсказка в поле обрезалась посреди слова. */}
+          <div className="flex flex-col gap-3 sm:flex-row">
+            <input
+              type="text"
+              value={promocode}
+              onChange={(e) => setPromocode(e.target.value)}
+              onKeyDown={(e) => e.key === 'Enter' && handlePromocodeActivate()}
+              placeholder={t('balance.promocode.placeholder')}
+              className="input min-w-0 flex-1"
+              disabled={promocodeLoading}
+            />
+            <Button
+              onClick={() => handlePromocodeActivate()}
+              disabled={!promocode.trim()}
+              loading={promocodeLoading}
+            >
+              {t('balance.promocode.activate')}
+            </Button>
+          </div>
+          <AnimatePresence mode="wait">
+            {promocodeError && (
+              <motion.div
+                initial={{ opacity: 0, y: -10 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -10 }}
+                className="mt-3 rounded-linear border border-error-500/30 bg-error-500/10 p-3 text-sm text-error-400"
+              >
+                {promocodeError}
+              </motion.div>
+            )}
+            {promocodeSuccess && (
+              <motion.div
+                initial={{ opacity: 0, y: -10 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -10 }}
+                className="mt-3 rounded-linear border border-success-500/30 bg-success-500/10 p-3 text-sm text-success-400"
+              >
+                <div className="font-medium">{promocodeSuccess.message}</div>
+                {promocodeSuccess.amount > 0 && (
+                  <div className="mt-1">
+                    {t('balance.promocode.balanceAdded', {
+                      amount: promocodeSuccess.amount.toFixed(2),
+                    })}
+                  </div>
+                )}
+              </motion.div>
+            )}
+          </AnimatePresence>
+          {promoSelectSubs && promoSelectSubs.length > 0 && (
+            <motion.div
+              initial={{ opacity: 0, y: -10 }}
+              animate={{ opacity: 1, y: 0 }}
+              className="mt-3 space-y-2 rounded-linear border border-accent-500/30 bg-accent-500/10 p-3"
+            >
+              <div className="text-sm font-medium text-dark-200">
+                {t('balance.promocode.selectSubscription', 'К какой подписке применить промокод?')}
+              </div>
+              {promoSelectSubs.map((sub) => (
+                <button
+                  key={sub.id}
+                  onClick={() => handlePromocodeActivate(sub.id)}
+                  disabled={promocodeLoading}
+                  className="flex w-full min-w-0 items-center justify-between gap-3 rounded-linear border border-dark-600 bg-dark-700 px-3 py-2 text-sm text-dark-200 transition-colors hover:border-accent-500/50 hover:bg-dark-600"
+                >
+                  <span className="truncate">{sub.tariff_name}</span>
+                  <span className="shrink-0 text-dark-400">
+                    {t('balance.promocode.daysLeft', '{{count}} дн.', { count: sub.days_left })}
+                  </span>
+                </button>
+              ))}
+              <button
+                onClick={() => {
+                  setPromoSelectSubs(null);
+                  setPromoSelectCode(null);
+                }}
+                className="text-xs text-dark-400 hover:text-dark-200"
+              >
+                {t('common.cancel', 'Отмена')}
+              </button>
+            </motion.div>
+          )}
+        </Card>
+      </motion.div>
+
       {paymentMethods && paymentMethods.length > 0 && (
         <motion.div variants={staggerItem} initial="initial" animate="animate">
           <TopUpPanel methods={paymentMethods} />
@@ -309,95 +398,6 @@ export default function Balance() {
             )}
           </AnimatePresence>
         </div>
-      </motion.div>
-
-      {/* Promo Code Section */}
-      <motion.div variants={staggerItem}>
-        <Card>
-          <h2 className="mb-3 text-lg font-bold text-dark-100">{t('balance.promocode.title')}</h2>
-          {/* На телефоне поле во всю ширину, кнопка под ним: рядом с «Активировать»
-              подсказка в поле обрезалась посреди слова. */}
-          <div className="flex flex-col gap-3 sm:flex-row">
-            <input
-              type="text"
-              value={promocode}
-              onChange={(e) => setPromocode(e.target.value)}
-              onKeyDown={(e) => e.key === 'Enter' && handlePromocodeActivate()}
-              placeholder={t('balance.promocode.placeholder')}
-              className="input min-w-0 flex-1"
-              disabled={promocodeLoading}
-            />
-            <Button
-              onClick={() => handlePromocodeActivate()}
-              disabled={!promocode.trim()}
-              loading={promocodeLoading}
-            >
-              {t('balance.promocode.activate')}
-            </Button>
-          </div>
-          <AnimatePresence mode="wait">
-            {promocodeError && (
-              <motion.div
-                initial={{ opacity: 0, y: -10 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -10 }}
-                className="mt-3 rounded-linear border border-error-500/30 bg-error-500/10 p-3 text-sm text-error-400"
-              >
-                {promocodeError}
-              </motion.div>
-            )}
-            {promocodeSuccess && (
-              <motion.div
-                initial={{ opacity: 0, y: -10 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -10 }}
-                className="mt-3 rounded-linear border border-success-500/30 bg-success-500/10 p-3 text-sm text-success-400"
-              >
-                <div className="font-medium">{promocodeSuccess.message}</div>
-                {promocodeSuccess.amount > 0 && (
-                  <div className="mt-1">
-                    {t('balance.promocode.balanceAdded', {
-                      amount: promocodeSuccess.amount.toFixed(2),
-                    })}
-                  </div>
-                )}
-              </motion.div>
-            )}
-          </AnimatePresence>
-          {promoSelectSubs && promoSelectSubs.length > 0 && (
-            <motion.div
-              initial={{ opacity: 0, y: -10 }}
-              animate={{ opacity: 1, y: 0 }}
-              className="mt-3 space-y-2 rounded-linear border border-accent-500/30 bg-accent-500/10 p-3"
-            >
-              <div className="text-sm font-medium text-dark-200">
-                {t('balance.promocode.selectSubscription', 'К какой подписке применить промокод?')}
-              </div>
-              {promoSelectSubs.map((sub) => (
-                <button
-                  key={sub.id}
-                  onClick={() => handlePromocodeActivate(sub.id)}
-                  disabled={promocodeLoading}
-                  className="flex w-full min-w-0 items-center justify-between gap-3 rounded-linear border border-dark-600 bg-dark-700 px-3 py-2 text-sm text-dark-200 transition-colors hover:border-accent-500/50 hover:bg-dark-600"
-                >
-                  <span className="truncate">{sub.tariff_name}</span>
-                  <span className="shrink-0 text-dark-400">
-                    {t('balance.promocode.daysLeft', '{{count}} дн.', { count: sub.days_left })}
-                  </span>
-                </button>
-              ))}
-              <button
-                onClick={() => {
-                  setPromoSelectSubs(null);
-                  setPromoSelectCode(null);
-                }}
-                className="text-xs text-dark-400 hover:text-dark-200"
-              >
-                {t('common.cancel', 'Отмена')}
-              </button>
-            </motion.div>
-          )}
-        </Card>
       </motion.div>
 
       {/* Payment Methods — self-animated: mounts after its query resolves, when
