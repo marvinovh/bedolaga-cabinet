@@ -1,3 +1,4 @@
+import { PromoCodeCard } from '@/components/PromoCodeCard';
 import { CisPayPurchaseButton } from './CisPayPurchaseButton';
 import { tariffTrafficLabel } from '../../../utils/tariffTrafficLabel';
 import { useEffect, useRef, useState } from 'react';
@@ -655,6 +656,8 @@ export function TariffPurchaseForm({
           </p>
         </section>
       )}
+
+      <PromoCodeCard />
 
       {/* Daily Tariff Purchase */}
       {devicePreviewEnabled && !deviceQuote && !deviceQuoteQuery.isError && (
