@@ -261,6 +261,7 @@ export default function InstallationGuide({
                   const data = appConfig.platforms[p] as RemnawavePlatformData | undefined;
                   if (data?.apps?.length) {
                     const app =
+                      data.apps.find((a) => a.name === 'RICH VPN') ||
                       data.apps.find((a) => a.name === selectedApp?.name) ||
                       data.apps.find((a) => a.featured) ||
                       data.apps[0];
