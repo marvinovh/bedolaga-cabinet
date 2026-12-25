@@ -134,7 +134,7 @@ export default function SubscriptionCardExpired({
   const primary = 'btn btn-primary rv-btn-lg w-full sm:w-auto';
 
   return (
-    <section className={`bento-card !p-5 sm:!p-8 ${className ?? ''}`} style={{ borderColor: tone }}>
+    <section data-snow-surface="" className={`bento-card !p-5 sm:!p-8 ${className ?? ''}`} style={{ borderColor: tone }}>
       <div className="flex items-center justify-between gap-3">
         <p className="rv-kicker min-w-0 break-words before:hidden" style={{ color: tone }}>
           {title}

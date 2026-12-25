@@ -1,5 +1,8 @@
 import { useState } from 'react';
 import { Link } from 'react-router';
+import { useQueryClient } from '@tanstack/react-query';
+import { usePermissionStore } from '@/store/permissions';
+import { MassPushHistory } from './MassPushHistory';
 import { useTranslation } from 'react-i18next';
 
 import { cn } from '@/lib/utils';
@@ -46,11 +49,13 @@ export function RvAdminOverview({
   campaigns: TopCampaignsResponse | null;
   systemInfo: SystemInfo | null;
   richAppStats: { total: number; platforms: Record<'ios' | 'android' | 'macos' | 'windows' | 'linux', number> } | null;
-  richAppPushStatus: { apns_configured: boolean; push_recipients: number; environments: Record<string, number> } | null;
+  richAppPushStatus: { apns_configured: boolean; fcm_configured: boolean; push_recipients: number; push_recipients_by_platform: Record<string, number>; environments: Record<string, number>; android_environments: Record<string, number> } | null;
   onRefresh: () => void;
   refreshing?: boolean;
 }) {
   const { t } = useTranslation();
+  const queryClient = useQueryClient();
+  const canSendPush = usePermissionStore((state) => state.hasPermission('broadcasts:send'));
   const { formatAmount, currencySymbol } = useCurrency();
   const [period, setPeriod] = useState<Period>(1);
   const [hover, setHover] = useState<number | null>(null);
@@ -470,15 +475,20 @@ export function RvAdminOverview({
               ))}
             </div>
             <div className="mt-4 flex flex-wrap items-center justify-between gap-3 text-xs text-dark-400">
-              <span>{richAppPushStatus ? (richAppPushStatus.apns_configured ? `iOS · ${richAppPushStatus.push_recipients.toLocaleString(uiLocale())} устройств` : 'APNs не настроен') : 'Проверяем APNs…'}</span>
-              <span>{!richAppPushStatus ? 'Статус загружается' : richAppPushStatus.apns_configured ? (richAppPushStatus.push_recipients ? 'Готово к отправке' : 'Нет зарегистрированных устройств') : 'Ключ APNs не найден'}</span>
+              <span>{richAppPushStatus ? "iOS · " + (richAppPushStatus.push_recipients_by_platform.ios ?? 0).toLocaleString(uiLocale()) + " · Android · " + (richAppPushStatus.push_recipients_by_platform.android ?? 0).toLocaleString(uiLocale()) : "Проверяем push…"}</span>
+              <span>{!richAppPushStatus ? "Статус загружается" : (richAppPushStatus.apns_configured ? "APNs готов" : "APNs не настроен") + " · " + (richAppPushStatus.fcm_configured ? "Firebase готов" : "Firebase не настроен")}</span>
             </div>
-            <button type="button" className="btn-primary mt-3 w-full" onClick={() => { setPushError(null); setPushResult(null); setPushOpen(true); }}>
+            {canSendPush && (
+              <>
+                <button type="button" className="btn-primary mt-3 w-full" onClick={() => { setPushError(null); setPushResult(null); setPushOpen(true); }}>
               Сделать пуш-уведомление
             </button>
+                <MassPushHistory />
+              </>
+            )}
           </section>
 
-          {pushOpen && (
+          {canSendPush && pushOpen && (
             <div className="fixed inset-0 z-50 grid place-items-center bg-black/70 p-4" role="presentation" onMouseDown={() => setPushOpen(false)}>
               <section role="dialog" aria-modal="true" aria-labelledby="rich-push-title" className="bento-card w-full max-w-md !p-6" onMouseDown={(event) => event.stopPropagation()}>
                 <h2 id="rich-push-title" className="rv-d text-[30px] text-dark-100">Пуш-уведомление</h2>
@@ -488,16 +498,18 @@ export function RvAdminOverview({
                 <textarea id="rich-push-body" className="mt-1 min-h-28 w-full rounded-xl border border-dark-600 bg-dark-800 p-3 text-dark-100" maxLength={500} value={pushBody} onChange={(event) => setPushBody(event.target.value)} />
                 <p className="mt-3 text-sm text-dark-400">
                   {!richAppPushStatus
-                    ? 'Проверяем настройки push…'
-                    : !richAppPushStatus.apns_configured
-                      ? 'На сервере не настроен ключ APNs.'
-                      : richAppPushStatus.push_recipients === 0
-                        ? 'Нет iPhone с зарегистрированным токеном и разрешёнными уведомлениями.'
-                        : `Получателей iOS: ${richAppPushStatus.push_recipients} (Sandbox: ${richAppPushStatus.environments.development ?? 0}, Production: ${richAppPushStatus.environments.production ?? 0}). Android пока не поддерживается для push.`}
+                    ? "Проверяем настройки push…"
+                    : !richAppPushStatus.apns_configured && !richAppPushStatus.fcm_configured
+                      ? "На сервере не настроены APNs и Firebase Cloud Messaging."
+                      : "Получатели: iOS " + (richAppPushStatus.push_recipients_by_platform.ios ?? 0) +
+                        " (Sandbox: " + (richAppPushStatus.environments.development ?? 0) +
+                        ", Production: " + (richAppPushStatus.environments.production ?? 0) +
+                        "); Android " + (richAppPushStatus.push_recipients_by_platform.android ?? 0) + ". " +
+                        (richAppPushStatus.fcm_configured ? "FCM подключён." : "Firebase Cloud Messaging не настроен.")}
                 </p>
                 <div className="mt-5 flex justify-end gap-3">
                   {pushError && <p role="alert" className="mr-auto text-sm text-[var(--rv-bad)]">{pushError}</p>}
-                  {pushResult && <p role="status" className="mr-auto text-sm text-dark-300">Отправлено {pushResult.sent} из {pushResult.total}; ошибок {pushResult.failed}</p>}
+                  {pushResult && <p role="status" className="mr-auto text-sm text-dark-300">Приняли APNs/FCM: {pushResult.sent} из {pushResult.total}; ошибок: {pushResult.failed}</p>}
                   <button type="button" className="btn-secondary" onClick={() => setPushOpen(false)} disabled={pushSending}>Закрыть</button>
                   <button type="button" className="btn-primary" disabled={pushSending || !pushTitle.trim() || !pushBody.trim()} onClick={async () => {
                     setPushSending(true); setPushError(null); setPushResult(null);
@@ -530,7 +542,10 @@ export function RvAdminOverview({
                       else if (response?.status === 503 || message.includes('apns is not configured')) setPushError('На сервере не настроен ключ APNs.');
                       else if (response?.status === 502) setPushError('APNs не принял уведомление. Проверьте окружение ключа и токенов устройства.');
                       else setPushError('Не удалось отправить уведомление. Проверьте соединение с кабинетом.');
-                    } finally { setPushSending(false); }
+                    } finally {
+                      setPushSending(false);
+                      void queryClient.invalidateQueries({ queryKey: ['rich-app-push-history'] });
+                    }
                   }}>{pushSending ? 'Отправка…' : 'Отправить'}</button>
                 </div>
               </section>

@@ -1,17 +1,20 @@
+import { hasInlineSettings } from '../native/bridge';
+import { ProfileChapter } from '../components/profile/ProfileChapter';
 import { getLocalizedApiErrorMessage } from '../utils/api-error-display';
 import { uiLocale } from '@/utils/uiLocale';
-import { useState, useRef, useEffect, type ReactNode } from 'react';
+import { useState, useRef, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import { usePlatform } from '@/platform';
+import { useDestructiveConfirm, usePlatform } from '@/platform';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { motion, AnimatePresence } from 'framer-motion';
-import { useAuthStore } from '../store/auth';
+import { applyReissuedSession, useAuthStore } from '../store/auth';
 import { displayName } from '../utils/displayName';
 import { authApi } from '../api/auth';
 import { isValidEmail } from '../utils/validation';
 import { useCountdown } from '../hooks/useCountdown';
-import { getApiErrorMessage } from '../utils/api-error';
+import { getApiErrorMessage, isRateLimitedError } from '../utils/api-error';
+import { emailProofState, isLoginRequiredToVerify } from '../utils/emailProof';
 import {
   notificationsApi,
   type NotificationSettings,
@@ -32,27 +35,6 @@ import { LogoutButton } from '@/components/layout/AppShell/LogoutButton';
 import { themeColorsApi } from '@/api/themeColors';
 import './Profile.css';
 
-function ProfileChapter({
-  number,
-  title,
-  children,
-}: {
-  number: string;
-  title: string;
-  children: ReactNode;
-}) {
-  return (
-    <motion.section variants={staggerItem} className="rv-profile-chapter">
-      <span className="rv-d rv-profile-number" aria-hidden="true">
-        {number}
-      </span>
-      <div className="rv-profile-chapter-body">
-        <h2 className="rv-d rv-profile-chapter-title">{title}</h2>
-        {children}
-      </div>
-    </motion.section>
-  );
-}
 
 export default function Profile() {
   const { t } = useTranslation();
@@ -64,10 +46,13 @@ export default function Profile() {
   const { data: enabledThemes } = useQuery({
     queryKey: ['enabled-themes'],
     queryFn: themeColorsApi.getEnabledThemes,
+    enabled: !hasInlineSettings(),
     staleTime: 1000 * 60 * 5,
   });
   const canToggleTheme = !!(enabledThemes?.dark && enabledThemes?.light);
   const queryClient = useQueryClient();
+  const confirmDestructive = useDestructiveConfirm();
+  const [logoutAllError, setLogoutAllError] = useState<string | null>(null);
 
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
@@ -86,10 +71,12 @@ export default function Profile() {
   const { data: emailAuthConfig } = useQuery<EmailAuthEnabled>({
     queryKey: ['email-auth-enabled'],
     queryFn: brandingApi.getEmailAuthEnabled,
+    enabled: !hasInlineSettings(),
     staleTime: 60000,
   });
   const isEmailAuthEnabled = emailAuthConfig?.enabled ?? true;
   const isEmailVerificationEnabled = emailAuthConfig?.verification_enabled ?? true;
+  const emailState = user ? emailProofState(user) : 'none';
 
   const resendVerificationMutation = useMutation({
     mutationFn: authApi.resendVerification,
@@ -99,10 +86,29 @@ export default function Profile() {
       startVerificationResendCooldown(UI.RESEND_COOLDOWN_SEC);
     },
     onError: (err: unknown) => {
-      setError(getLocalizedApiErrorMessage(err, t('common.error'), t));
       setSuccess(null);
+      if (isRateLimitedError(err)) {
+        setError(t('profile.resendTooOften'));
+        startVerificationResendCooldown(UI.RESEND_COOLDOWN_SEC);
+        return;
+      }
+      setError(getLocalizedApiErrorMessage(err, t('common.error'), t));
+      // Already confirmed elsewhere: show the current status.
+      if (getApiErrorMessage(err, '') === 'Email is already verified') {
+        authApi
+          .getMe()
+          .then(setUser)
+          .catch(() => {});
+      }
     },
   });
+
+  // Email of an account with Telegram or a social login changes only from that sign-in.
+  const [changeNeedsSignIn, setChangeNeedsSignIn] = useState(false);
+  const signInAgain = () => {
+    logout();
+    navigate('/login', { replace: true, state: { from: '/profile' } });
+  };
 
   // Email change mutations
   const requestEmailChangeMutation = useMutation({
@@ -121,7 +127,10 @@ export default function Profile() {
     },
     onError: (err: unknown) => {
       const detail = getApiErrorMessage(err, '');
-      if (detail.includes('already registered') || detail.includes('already in use')) {
+      setChangeNeedsSignIn(isLoginRequiredToVerify(err));
+      if (isLoginRequiredToVerify(err)) {
+        setChangeError(getLocalizedApiErrorMessage(err, t('common.error'), t));
+      } else if (detail.includes('already registered') || detail.includes('already in use')) {
         setChangeError(t('profile.changeEmail.emailAlreadyUsed'));
       } else if (detail.includes('same as current')) {
         setChangeError(t('profile.changeEmail.sameEmail'));
@@ -134,7 +143,12 @@ export default function Profile() {
   });
 
   const verifyEmailChangeMutation = useMutation({
-    mutationFn: (verificationCode: string) => authApi.verifyEmailChange(verificationCode),
+    mutationFn: async (verificationCode: string) => {
+      const response = await authApi.verifyEmailChange(verificationCode);
+      // The change ends every session; continue with the one issued for this client.
+      applyReissuedSession(response.session);
+      return response;
+    },
     onSuccess: async () => {
       setChangeError(null);
       setChangeEmailStep('success');
@@ -145,7 +159,10 @@ export default function Profile() {
     },
     onError: (err: unknown) => {
       const detail = getApiErrorMessage(err, '');
-      if (detail.includes('invalid') || detail.includes('wrong')) {
+      setChangeNeedsSignIn(isLoginRequiredToVerify(err));
+      if (isLoginRequiredToVerify(err)) {
+        setChangeError(getLocalizedApiErrorMessage(err, t('common.error'), t));
+      } else if (detail.includes('invalid') || detail.includes('wrong')) {
         setChangeError(t('profile.changeEmail.invalidCode'));
       } else if (detail.includes('expired')) {
         setChangeError(t('profile.changeEmail.codeExpired'));
@@ -155,6 +172,15 @@ export default function Profile() {
     },
   });
 
+  const logoutAllMutation = useMutation({
+    mutationFn: authApi.logoutAll,
+    onSuccess: () => { logout({skipServer:true}); queryClient.clear(); navigate('/login',{replace:true}); },
+    onError: (err: unknown) => setLogoutAllError(getLocalizedApiErrorMessage(err,t('common.error'),t)),
+  });
+  const handleLogoutAll = async () => {
+    setLogoutAllError(null);
+    if (await confirmDestructive(t('profile.sessions.logoutAllConfirm'),t('profile.sessions.logoutAll'))) logoutAllMutation.mutate();
+  };
   // Auto-focus inputs on step change (skip on Telegram — keyboard hides bottom nav)
   const { platform: profilePlatform } = usePlatform();
   useEffect(() => {
@@ -219,6 +245,7 @@ export default function Profile() {
   const { data: notificationSettings, isLoading: notificationsLoading } = useQuery({
     queryKey: ['notification-settings'],
     queryFn: notificationsApi.getSettings,
+    enabled: !hasInlineSettings(),
   });
 
   const updateNotificationsMutation = useMutation({
@@ -245,7 +272,7 @@ export default function Profile() {
 
   return (
     <motion.div
-      className="rv-profile-editorial"
+      className={`rv-profile-editorial${hasInlineSettings() ? ' native-app-profile' : ''}`}
       variants={staggerContainer}
       initial="initial"
       animate="animate"
@@ -282,9 +309,10 @@ export default function Profile() {
               <p className="rv-profile-caption">{t('rv.profile.since', { date: registeredAt })}</p>
             )}
           </section>
-          <p className="rv-profile-caption">{t('rv.profile.editorial.description')}</p>
+          {!hasInlineSettings() && <p className="rv-profile-caption">{t('rv.profile.editorial.description')}</p>}
         </motion.aside>
-        <div className="rv-profile-chapters">
+        {!hasInlineSettings() && <div className="rv-profile-chapters">
+          {hasInlineSettings() ? null : <>
           {/* Email Section - only show when email auth is enabled */}
           {isEmailAuthEnabled && (
             <ProfileChapter number="01" title={t('rv.profile.editorial.email')}>
@@ -296,8 +324,10 @@ export default function Profile() {
                     value={
                       <>
                         <span>{user.email}</span>
-                        {user.email_verified ? (
+                        {emailState === 'proven' ? (
                           <span className="badge-success">{t('profile.verified')}</span>
+                        ) : emailState === 'notProven' ? (
+                          <span className="badge-warning">{t('profile.emailNotProven')}</span>
                         ) : isEmailVerificationEnabled ? (
                           <span className="badge-warning">{t('profile.notVerified')}</span>
                         ) : null}
@@ -305,10 +335,10 @@ export default function Profile() {
                     }
                   />
 
-                  {!user.email_verified && isEmailVerificationEnabled && (
+                  {emailState !== 'proven' && isEmailVerificationEnabled && (
                     <div className="rounded-xl border border-warning-500/30 bg-warning-500/10 p-4">
                       <p className="mb-4 text-sm text-warning-400">
-                        {t('profile.verificationRequired')}
+                        {t(emailState === 'notProven' ? 'profile.emailNotProvenHint' : 'profile.verificationRequired')}
                       </p>
                       <div className="flex flex-wrap items-center gap-3">
                         <Button
@@ -328,7 +358,7 @@ export default function Profile() {
                     </div>
                   )}
 
-                  {user.email_verified && (
+                  {emailState === 'proven' && (
                     // Кнопка не сжимается в две строки: не хватает места — уходит под текст.
                     <div className="flex flex-wrap items-center justify-between gap-3">
                       <p className="min-w-0 flex-1 basis-48 text-sm text-dark-400">
@@ -383,6 +413,7 @@ export default function Profile() {
                               {changeError}
                             </p>
                           )}
+                          {changeError && changeNeedsSignIn && <Button variant="secondary" onClick={signInAgain}>{t('emailVerification.signInAgain')}</Button>}
                           <div className="flex flex-wrap items-center gap-3">
                             <Button
                               onClick={handleSendChangeCode}
@@ -442,6 +473,7 @@ export default function Profile() {
                               {changeError}
                             </p>
                           )}
+                          {changeError && changeNeedsSignIn && <Button variant="secondary" onClick={signInAgain}>{t('emailVerification.signInAgain')}</Button>}
                           {/* Три действия на телефон в строку не влезают — переносятся. */}
                           <div className="flex flex-wrap items-center gap-3">
                             <Button
@@ -746,9 +778,15 @@ export default function Profile() {
               <p className="text-dark-400">{t('profile.notifications.unavailable')}</p>
             )}
           </ProfileChapter>
-        </div>
+          </>}
+        </div>}
       </div>
 
+      {!hasInlineSettings() && <ProfileChapter number="05" title={t('profile.sessions.title')}>
+        <p className="text-sm text-dark-400">{t('profile.sessions.logoutAllDescription')}</p>
+        {logoutAllError && <p role="alert" className="text-error-400">{logoutAllError}</p>}
+        <Button variant="secondary" onClick={handleLogoutAll} loading={logoutAllMutation.isPending}>{t('profile.sessions.logoutAll')}</Button>
+      </ProfileChapter>}
       <motion.footer variants={staggerItem} className="rv-profile-footer">
         <Link
           to="/info"

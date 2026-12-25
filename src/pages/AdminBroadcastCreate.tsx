@@ -413,7 +413,7 @@ export default function AdminBroadcastCreate() {
   const presetKey = activePresetKey(primaryAudience);
   const [customAudience, setCustomAudience] = useState(false);
   const showEditor =
-    customAudience || (!presetKey && presetEmailUserId === null) || presetEmailUserId !== null;
+    customAudience || !presetKey || presetKey === 'rich_app' || presetEmailUserId !== null;
 
   const filterCount = (key: string) =>
     (telegramEnabled ? filtersData?.filters : emailFiltersData?.filters)?.find((f) => f.key === key)
@@ -501,7 +501,7 @@ export default function AdminBroadcastCreate() {
           <RvSection n={num()} title={t('rv.bc.who')}>
             <div className="flex flex-wrap gap-2.5">
               {AUDIENCE_PRESETS.map((preset) => {
-                const count = filterCount(preset.key);
+                const count = preset.key === 'rich_app' ? null : filterCount(preset.key);
                 const on = presetKey === preset.key && !customAudience;
                 return (
                   <button
@@ -518,7 +518,7 @@ export default function AdminBroadcastCreate() {
                         : 'border-dark-600 text-dark-100 hover:border-dark-400',
                     )}
                   >
-                    {t(`rv.bc.preset.${preset.key}`)}
+                    {preset.key === 'rich_app' ? 'Rich VPN App' : t(`rv.bc.preset.${preset.key}`)}
                     {count !== null && (
                       <span className={cn('font-medium', on ? 'text-[#111]/60' : 'text-dark-400')}>
                         {count.toLocaleString('ru-RU')}
@@ -528,13 +528,15 @@ export default function AdminBroadcastCreate() {
                 );
               })}
             </div>
-            <button
-              type="button"
-              onClick={() => setCustomAudience((v) => !v)}
-              className="link mt-4 self-start text-sm"
-            >
-              {customAudience ? t('rv.bc.hideCustom') : t('rv.bc.custom')}
-            </button>
+            {presetKey !== 'rich_app' && (
+              <button
+                type="button"
+                onClick={() => setCustomAudience((v) => !v)}
+                className="link mt-4 self-start text-sm"
+              >
+                {customAudience ? t('rv.bc.hideCustom') : t('rv.bc.custom')}
+              </button>
+            )}
             {showEditor && (
               <div className="mt-4 rounded-2xl border-2 border-dark-700 p-4">
                 <BroadcastAudienceEditor
@@ -1070,6 +1072,7 @@ function RvSection({
 
 const AUDIENCE_PRESETS = [
   { key: 'all', field: 'basic', value: 'all' },
+  { key: 'rich_app', field: 'rich_app', value: 'all' },
   { key: 'active', field: 'subscription_status', value: 'active' },
   { key: 'expired', field: 'subscription_status', value: 'expired' },
   { key: 'trial', field: 'subscription_type', value: 'trial' },
@@ -1092,7 +1095,9 @@ function activePresetKey(audience: BroadcastAudience): string | null {
   const hit = AUDIENCE_PRESETS.find(
     (p) =>
       p.field === c.field &&
-      (p.value === c.value || (p.key === 'all' && c.value === 'all_email')) &&
+      (p.key === 'rich_app' ||
+        p.value === c.value ||
+        (p.key === 'all' && c.value === 'all_email')) &&
       c.operator === 'eq',
   );
   return hit?.key ?? null;

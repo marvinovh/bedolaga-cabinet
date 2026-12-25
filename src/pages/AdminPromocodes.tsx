@@ -1,3 +1,4 @@
+import { usePermissionStore } from '@/store/permissions';
 import { useMemo, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
@@ -37,13 +38,16 @@ export default function AdminPromocodes() {
   const { t } = useTranslation();
   const { formatAmount, currencySymbol } = useCurrency();
   const navigate = useNavigate();
+  const canEdit = usePermissionStore((state) => state.hasPermission('promocodes:edit'));
+  const canCreate = usePermissionStore((state) => state.hasPermission('promocodes:create'));
+  const canDelete = usePermissionStore((state) => state.hasPermission('promocodes:delete'));
   const queryClient = useQueryClient();
   const codeRef = useRef<HTMLInputElement>(null);
 
   const [deleteConfirm, setDeleteConfirm] = useState<PromoCode | null>(null);
   const [copiedCode, setCopiedCode] = useState<string | null>(null);
   const [query, setQuery] = useState('');
-  const [panelOpen, setPanelOpen] = useState(true);
+  const [panelOpen, setPanelOpen] = useState(canCreate);
 
   const { data: promocodesData, isLoading } = useQuery({
     queryKey: ['admin-promocodes'],
@@ -131,7 +135,8 @@ export default function AdminPromocodes() {
       </Link>
       <button
         type="button"
-        onClick={() => navigate(`/admin/promocodes/${p.id}/edit`)}
+        disabled={!canEdit}
+        onClick={() => { if (canEdit) navigate(`/admin/promocodes/${p.id}/edit`); }}
         className="grid h-8 w-8 place-items-center rounded-lg text-dark-400 hover:bg-dark-800 hover:text-dark-100"
         aria-label={t('admin.promocodes.actions.edit')}
       >
@@ -139,7 +144,8 @@ export default function AdminPromocodes() {
       </button>
       <button
         type="button"
-        onClick={() => setDeleteConfirm(p)}
+        disabled={!canDelete}
+        onClick={() => { if (canDelete) setDeleteConfirm(p); }}
         className="grid h-8 w-8 place-items-center rounded-lg text-dark-400 hover:bg-[var(--rv-bad-bg)] hover:text-[var(--rv-bad)]"
         aria-label={t('admin.promocodes.actions.delete')}
       >
@@ -181,7 +187,9 @@ export default function AdminPromocodes() {
           </label>
           <button
             type="button"
+            disabled={!canCreate}
             onClick={() => {
+              if (!canCreate) return;
               if (window.matchMedia('(min-width: 1280px)').matches) {
                 setPanelOpen(true);
                 requestAnimationFrame(() => codeRef.current?.focus());
@@ -197,7 +205,7 @@ export default function AdminPromocodes() {
       <div
         className={cn(
           'grid grid-cols-1 items-start gap-5',
-          panelOpen && 'xl:grid-cols-[minmax(0,1fr)_340px]',
+          canCreate && panelOpen && 'xl:grid-cols-[minmax(0,1fr)_340px]',
         )}
       >
         <div className="flex min-w-0 flex-col gap-4">
@@ -216,7 +224,8 @@ export default function AdminPromocodes() {
                   <p className="max-w-[360px] text-sm text-dark-300">{t('rv.pc.emptyText')}</p>
                   <button
                     type="button"
-                    onClick={() => navigate('/admin/promocodes/create')}
+                    disabled={!canCreate}
+                    onClick={() => { if (canCreate) navigate('/admin/promocodes/create'); }}
                     className="btn btn-primary mt-1 !shadow-none"
                   >
                     {t('rv.pc.create')}
@@ -301,7 +310,7 @@ export default function AdminPromocodes() {
           )}
         </div>
 
-        {panelOpen && (
+        {canCreate && panelOpen && (
           <NewPromoPanel
             codeRef={codeRef}
             onClose={() => setPanelOpen(false)}
@@ -310,7 +319,7 @@ export default function AdminPromocodes() {
         )}
       </div>
 
-      {deleteConfirm && (
+      {canDelete && deleteConfirm && (
         <div
           className="fixed inset-0 z-[80] flex items-center justify-center bg-black/70 p-4"
           onClick={() => setDeleteConfirm(null)}

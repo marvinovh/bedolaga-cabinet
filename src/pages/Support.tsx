@@ -67,6 +67,13 @@ export default function Support() {
   );
   const [selectedTicket, setSelectedTicket] = useState<TicketDetail | null>(null);
   const [showCreateForm, setShowCreateForm] = useState(false);
+  const detailRef = useRef<HTMLDivElement>(null);
+  const openedTicketId = selectedTicket?.id;
+  useEffect(() => {
+    if (!showCreateForm && openedTicketId === undefined) return;
+    if (window.matchMedia?.('(min-width: 1024px)').matches) return;
+    detailRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
+  }, [showCreateForm, openedTicketId]);
   const [newTitle, setNewTitle] = useState('');
   const [newMessage, setNewMessage] = useState('');
   const [replyMessage, setReplyMessage] = useState('');
@@ -445,7 +452,7 @@ export default function Support() {
   if (isChat && selectedTicket) {
     const status = ticketDetail?.status || selectedTicket.status;
     return (
-      <div className="mx-auto flex min-h-[calc(var(--tg-viewport-stable-height,100dvh)-120px)] max-w-[760px] flex-col">
+      <div ref={detailRef} className="scroll-mt-24 mx-auto flex min-h-[calc(var(--tg-viewport-stable-height,100dvh)-120px)] max-w-[760px] flex-col">
         <div className="-mx-4 flex items-center gap-3 border-b-2 border-dark-700 px-4 pb-3 lg:mx-0 lg:px-0">
           <button
             type="button"
@@ -603,7 +610,7 @@ export default function Support() {
   // ─── Новое обращение ───
   if (showCreateForm) {
     return (
-      <div className="mx-auto max-w-[760px] space-y-3">
+      <div ref={detailRef} className="scroll-mt-24 mx-auto max-w-[760px] space-y-3">
         <div className="flex items-center gap-3">
           <button
             type="button"

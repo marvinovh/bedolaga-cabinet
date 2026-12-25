@@ -67,7 +67,7 @@ export function AppShell({ children }: AppShellProps) {
   // Extracted hooks
   // useBranding тянет брендинг и включает fullscreen в Mini App — нужен и без вывода тут.
   useBranding();
-  const { referralEnabled, wheelEnabled, hasContests, hasPolls, giftEnabled } = useFeatureFlags();
+  const { referralEnabled, wheelEnabled, hasContests, hasPolls, giftEnabled, hasRaffles } = useFeatureFlags();
   const { lite } = useLiteMode();
   useScrollRestoration(isMobile);
   // Анимированный фон рендерит BackgroundHost в App (не перемонтируется при
@@ -107,6 +107,7 @@ export function AppShell({ children }: AppShellProps) {
     { path: '/balance', label: t('nav.balance'), icon: CreditCardIcon },
     ...(referralEnabled ? [{ path: '/referral', label: t('nav.referral'), icon: UsersIcon }] : []),
     ...(giftEnabled ? [{ path: '/gift', label: t('nav.gift'), icon: GiftIcon }] : []),
+    ...(hasRaffles ? [{ path: '/raffles', label: t('nav.raffles'), icon: GiftIcon }] : []),
     { path: '/support', label: t('nav.support'), icon: ChatIcon },
     { path: '/info', label: t('nav.info'), icon: InfoIcon },
   ];
@@ -300,6 +301,7 @@ export function AppShell({ children }: AppShellProps) {
         hasContests={hasContests}
         hasPolls={hasPolls}
         giftEnabled={giftEnabled}
+        hasRaffles={hasRaffles}
       />
 
       {/* Desktop spacer */}

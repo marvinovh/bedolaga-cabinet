@@ -1,3 +1,4 @@
+import { usePermissionStore } from '@/store/permissions';
 import { useState, useCallback, useEffect } from 'react';
 import { useNavigate } from 'react-router';
 import { cn } from '@/lib/utils';
@@ -125,6 +126,9 @@ function SortableTariffCard({ selected, onSelect, tariff, onToggle }: SortableTa
 export default function AdminTariffs() {
   const { t } = useTranslation();
   const navigate = useNavigate();
+  const canEdit = usePermissionStore((state) => state.hasPermission('tariffs:edit'));
+  const canCreate = usePermissionStore((state) => state.hasPermission('tariffs:create'));
+  const canDelete = usePermissionStore((state) => state.hasPermission('tariffs:delete'));
   const queryClient = useQueryClient();
   const confirmDelete = useDestructiveConfirm();
   const notify = useNotify();
@@ -173,6 +177,7 @@ export default function AdminTariffs() {
   });
 
   const handleDelete = async (tariff: TariffListItem) => {
+    if (!canDelete) return;
     const confirmText =
       tariff.subscriptions_count > 0
         ? t('admin.tariffs.confirmDeleteWithSubscriptions', {
@@ -252,7 +257,7 @@ export default function AdminTariffs() {
           </div>
         </div>
         <div className="flex items-center gap-2">
-          {orderChanged && (
+          {canEdit && orderChanged && (
             <button
               onClick={handleSaveOrder}
               disabled={saveOrderMutation.isPending}
@@ -262,7 +267,7 @@ export default function AdminTariffs() {
               {t('admin.tariffs.saveOrder')}
             </button>
           )}
-          <button onClick={() => navigate('/admin/tariffs/create')} className="btn btn-primary">
+          <button disabled={!canCreate} onClick={() => { if (canCreate) navigate('/admin/tariffs/create'); }} className="btn btn-primary">
             <PlusIcon />
             {t('admin.tariffs.create')}
           </button>
@@ -281,7 +286,7 @@ export default function AdminTariffs() {
               <p className="text-dark-400">{t('admin.tariffs.noTariffs')}</p>
             </div>
           ) : (
-            <DndContext sensors={sensors} onDragEnd={handleDragEnd}>
+            <DndContext sensors={sensors} onDragEnd={canEdit ? handleDragEnd : undefined}>
               <SortableContext
                 items={localTariffs.map((x) => x.id)}
                 strategy={verticalListSortingStrategy}
@@ -295,12 +300,12 @@ export default function AdminTariffs() {
                       onSelect={() =>
                         window.matchMedia('(min-width: 1024px)').matches
                           ? setSelectedId(tariff.id)
-                          : navigate(`/admin/tariffs/${tariff.id}/edit`)
+                          : canEdit && navigate(`/admin/tariffs/${tariff.id}/edit`)
                       }
-                      onEdit={() => navigate(`/admin/tariffs/${tariff.id}/edit`)}
+                      onEdit={() => { if (canEdit) navigate(`/admin/tariffs/${tariff.id}/edit`); }}
                       onDelete={() => handleDelete(tariff)}
-                      onToggle={() => toggleMutation.mutate(tariff.id)}
-                      onToggleTrial={() => toggleTrialMutation.mutate(tariff.id)}
+                      onToggle={() => { if (canEdit) toggleMutation.mutate(tariff.id); }}
+                      onToggleTrial={() => { if (canEdit) toggleTrialMutation.mutate(tariff.id); }}
                     />
                   ))}
                 </div>
@@ -312,9 +317,9 @@ export default function AdminTariffs() {
         {selectedTariff && (
           <TariffPanel
             tariff={selectedTariff}
-            onEdit={() => navigate(`/admin/tariffs/${selectedTariff.id}/edit`)}
+            onEdit={() => { if (canEdit) navigate(`/admin/tariffs/${selectedTariff.id}/edit`); }}
             onDelete={() => handleDelete(selectedTariff)}
-            onToggleTrial={() => toggleTrialMutation.mutate(selectedTariff.id)}
+            onToggleTrial={() => { if (canEdit) toggleTrialMutation.mutate(selectedTariff.id); }}
           />
         )}
       </div>

@@ -27,7 +27,8 @@ export function useBackgroundConsumer() {
   }, []);
 }
 
-export function BackgroundHost() {
+/** Нужен ли сейчас фоновый слой: true, пока на экране есть хоть один AppShell. */
+export function useBackgroundActive(): boolean {
   const active = useBackgroundConsumers((s) => s.count > 0);
   const [mounted, setMounted] = useState(active);
 
@@ -43,6 +44,9 @@ export function BackgroundHost() {
     return () => clearTimeout(timer);
   }, [active]);
 
-  // RichVPN: фон плоский (ink/bone), анимированные фоны не рисуем.
-  return mounted && !RICHVPN_FLAT_BACKGROUND ? <BackgroundRenderer /> : null;
+  return mounted;
+}
+
+export function BackgroundHost() {
+  return useBackgroundActive() && !RICHVPN_FLAT_BACKGROUND ? <BackgroundRenderer /> : null;
 }

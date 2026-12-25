@@ -71,7 +71,7 @@ export default function SubscriptionCardActive({
   return (
     <div className="space-y-3 lg:space-y-5">
       {/* ─── Герой ─── */}
-      <section className="bento-card rv-card-acc rv-topo !p-5 sm:!p-8">
+      <section data-snow-surface="" className="bento-card rv-card-acc rv-topo !p-5 sm:!p-8">
         <div className="flex items-center justify-between gap-3">
           <p className="rv-kicker min-w-0 before:hidden">
             <span className="line-clamp-2 min-w-0 break-words">

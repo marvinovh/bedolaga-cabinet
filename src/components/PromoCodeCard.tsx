@@ -76,6 +76,7 @@ export function PromoCodeCard({ onApplied }: { onApplied?: () => void }) {
       const code = typeof detail === 'object' && detail ? detail.code : undefined;
       const knownErrorKeys = [
         'not_found',
+        'too_many_attempts',
         'expired',
         'inactive',
         'not_yet_valid',

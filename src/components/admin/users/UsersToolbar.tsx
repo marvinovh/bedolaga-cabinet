@@ -155,9 +155,15 @@ export function UsersToolbar({ state, onChange, options }: UsersToolbarProps) {
       value: state.campaign,
       options: withAny(options.campaigns, 'campaign'),
     },
+    {
+      key: 'richApp',
+      label: 'Rich VPN App',
+      value: state.richApp,
+      options: [{ value: '', label: 'Все' }, { value: 'yes', label: 'Установлено' }],
+    },
   ];
   const setFilter = (key: FilterKey, value: string) => patch({ [key]: value });
-  const clearFilters = () => patch({ status: '', sub: '', tariff: '', group: '', campaign: '' });
+  const clearFilters = () => patch({ status: '', sub: '', tariff: '', group: '', campaign: '', richApp: '' });
 
   // Пункт меню — ключ и направление сразу («Сначала новые»); привычное направление ключа первым в паре.
   const sortGroups: DropdownOption[][] = sortKeysForView(state.view).map((key: SortKey) => {

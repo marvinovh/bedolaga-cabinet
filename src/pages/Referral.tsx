@@ -1,3 +1,4 @@
+import { isNativeCabinet } from '../native/bridge';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
@@ -10,6 +11,8 @@ import { copyToClipboard } from '../utils/clipboard';
 import { brandingApi } from '../api/branding';
 import { partnerApi } from '../api/partners';
 import { withdrawalApi } from '../api/withdrawals';
+import { getLocalizedApiErrorMessage } from '../utils/api-error-display';
+import { refreshAfterWithdrawalChange } from '../utils/withdrawalRefresh';
 import { CampaignCard } from '../components/partner/CampaignCard';
 import { useCurrency } from '../hooks/useCurrency';
 import { StatCard } from '@/components/stats';
@@ -550,7 +553,7 @@ export default function Referral() {
   // Withdrawal is available to any referrer: the backend endpoints
   // (/cabinet/referral/withdrawal/*) do not require partner_status, so the
   // section is gated only by the admin visibility flag.
-  const withdrawalVisible = terms?.partner_section_visible !== false;
+  const withdrawalVisible = !isNativeCabinet() && terms?.partner_section_visible !== false;
 
   const {
     data: withdrawalBalance,
@@ -590,10 +593,8 @@ export default function Referral() {
   // Withdrawal cancel mutation
   const cancelWithdrawalMutation = useMutation({
     mutationFn: withdrawalApi.cancel,
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['withdrawal-balance'] });
-      queryClient.invalidateQueries({ queryKey: ['withdrawal-history'] });
-    },
+    // The held amount returns to the balance.
+    onSuccess: () => refreshAfterWithdrawalChange(queryClient),
   });
 
   const isLevelsScheme = terms?.scheme === 'levels';
@@ -789,7 +790,11 @@ export default function Referral() {
               </div>
               <div className="mt-1 text-xs lg:text-[13px]">
                 <span className="lg:hidden">
-                  {isTiersScheme ? t('referral.stats.yourLevel') : t('rv.ref.yourPercent')}
+                  {isTiersScheme
+                    ? t('referral.stats.yourLevel')
+                    : isLevelsScheme
+                      ? t('referral.stats.chainDepth')
+                      : t('rv.ref.yourPercent')}
                 </span>
                 <span className="hidden lg:inline">
                   {isTiersScheme
@@ -1071,6 +1076,12 @@ export default function Referral() {
                       </div>
                     ))}
                   </div>
+                  {((withdrawalBalance.pending_held ?? 0) > 0 || (withdrawalBalance.maturing_kopeks ?? 0) > 0) && (
+                    <div className="mt-3 space-y-1 text-sm text-dark-400">
+                      {(withdrawalBalance.pending_held ?? 0) > 0 && <p>{t('referral.withdrawal.pendingHeld',{amount:formatWithCurrency((withdrawalBalance.pending_held ?? 0)/100)})}</p>}
+                      {(withdrawalBalance.maturing_kopeks ?? 0) > 0 && <p>{t('referral.withdrawal.maturing',{amount:formatWithCurrency((withdrawalBalance.maturing_kopeks ?? 0)/100),days:withdrawalBalance.earning_hold_days ?? 0})}</p>}
+                    </div>
+                  )}
                   {!withdrawalBalance.can_request && withdrawalBalance.cannot_request_reason && (
                     <p className="mt-3 hidden text-sm text-dark-400 lg:block">
                       {withdrawalBalance.cannot_request_reason}
@@ -1084,6 +1095,7 @@ export default function Referral() {
                 <h2 className="rv-d mb-4 text-[30px] text-dark-100">
                   {t('referral.withdrawal.history')}
                 </h2>
+                {cancelWithdrawalMutation.isError && <p role="alert" className="mb-3 text-sm text-error-400">{getLocalizedApiErrorMessage(cancelWithdrawalMutation.error,t('referral.withdrawal.cancelError'),t)}</p>}
                 {withdrawalHistory?.items && withdrawalHistory.items.length > 0 ? (
                   <div className="space-y-3">
                     {withdrawalHistory.items.map((item) => (
@@ -1103,6 +1115,8 @@ export default function Referral() {
                             >
                               {t(`referral.withdrawal.status.${item.status}`, item.status)}
                             </span>
+                            {item.status === 'pending' && item.is_amount_held && <span className="whitespace-nowrap text-xs text-dark-400">{t('referral.withdrawal.amountHeld')}</span>}
+                            {(item.status === 'rejected' || item.status === 'cancelled') && item.is_hold_released && <span className="whitespace-nowrap text-xs text-dark-400">{t('referral.withdrawal.holdReleased')}</span>}
                           </div>
                           <div className="mt-0.5 text-xs text-dark-500">
                             {new Date(item.created_at).toLocaleDateString(i18n.language)}
@@ -1351,7 +1365,7 @@ export default function Referral() {
         {/* ==================== Partner Application Section ==================== */}
 
         {/* Status: none — Become a Partner CTA */}
-        {terms?.partner_section_visible !== false && showApplySection && (
+        {!isNativeCabinet() && terms?.partner_section_visible !== false && showApplySection && (
           <section className="bento-card rv-card-ink rv-topo !p-6 lg:flex lg:items-center lg:gap-8 lg:!px-8">
             <div className="min-w-0 flex-1">
               <h2 className="rv-d text-[44px] text-[#F2F0E8]">

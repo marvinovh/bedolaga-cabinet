@@ -10,8 +10,11 @@ type Theme = 'dark' | 'light';
 const THEME_KEY = STORAGE_KEYS.THEME;
 const ENABLED_THEMES_KEY = STORAGE_KEYS.ENABLED_THEMES;
 
-// Fetch enabled themes from API
+const nativeAppOwnsTheme = () => typeof window !== 'undefined' && (window.__RICH_NATIVE_VERSION__ ?? 0) >= 2;
+
+// The native app has its own appearance setting; cabinet admin flags must not disable it.
 async function fetchEnabledThemes(): Promise<EnabledThemes> {
+  if (nativeAppOwnsTheme()) return DEFAULT_ENABLED_THEMES;
   try {
     const data = await themeColorsApi.getEnabledThemes();
     // Cache for faster subsequent loads
@@ -27,6 +30,7 @@ async function fetchEnabledThemes(): Promise<EnabledThemes> {
 // Runs inside a useState initialiser, i.e. during render at the top of the tree:
 // a bare localStorage read here white-screens the app when storage is blocked.
 function getCachedEnabledThemes(): EnabledThemes {
+  if (nativeAppOwnsTheme()) return DEFAULT_ENABLED_THEMES;
   return safeLocal.getJson<EnabledThemes>(ENABLED_THEMES_KEY, DEFAULT_ENABLED_THEMES);
 }
 
@@ -163,6 +167,15 @@ export function useTheme() {
     // Notify other useTheme() instances in the same tab
     window.dispatchEvent(new CustomEvent(THEME_CHANGED_EVENT, { detail: theme }));
   }, [theme, enabledThemes]);
+
+  // The native app owns its appearance preference and sends resolved light/dark changes here.
+  useEffect(() => {
+    const handleNativeTheme = (event: CustomEvent<Theme>) => {
+      if (event.detail === 'dark' || event.detail === 'light') setThemeState(event.detail);
+    };
+    window.addEventListener('richNativeThemeChanged', handleNativeTheme as EventListener);
+    return () => window.removeEventListener('richNativeThemeChanged', handleNativeTheme as EventListener);
+  }, []);
 
   // Listen for same-tab theme changes (from other useTheme() instances)
   useEffect(() => {

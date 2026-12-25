@@ -1,3 +1,4 @@
+import { isNativeCabinet, nativeAction } from '../../native/bridge';
 import { Link, useNavigate } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
@@ -46,6 +47,7 @@ export function RvSubscriptionCard({
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const st = rvSubState(sub);
+  const nativeSelected=isNativeCabinet() && (sub as SubscriptionListItem & { native_selected?: boolean }).native_selected === true;
   const isPaidDaily = sub.is_daily && !sub.is_trial;
   const isPaused = isPaidDaily && sub.is_daily_paused;
   const canPause = isPaidDaily && !isPaused && (st === 'ok' || st === 'warn');
@@ -74,6 +76,7 @@ export function RvSubscriptionCard({
   const tp = unlimited
     ? 0
     : Math.min(100, (sub.traffic_used_gb / Math.max(1, sub.traffic_limit_gb)) * 100);
+  const nativeConnect = useMutation({ mutationFn: () => nativeAction('connect', { subscriptionId: sub.id }) });
   const canAutopay = !sub.is_trial && !sub.requires_tariff_selection;
   const renewTo = sub.requires_tariff_selection
     ? `/subscription/purchase?subscriptionId=${sub.id}`
@@ -103,7 +106,9 @@ export function RvSubscriptionCard({
           ? { cls: 'badge-neutral', text: t('rv.subs.ended') }
           : { cls: 'badge-success', text: t('rv.subp.active') };
 
-  const cta =
+  const cta = isNativeCabinet() && (st === 'ok' || st === 'warn') && !isPaused
+    ? { label: nativeSelected ? t('native.selected', 'Выбрана') : t('native.useSubscription', 'Использовать в RICH VPN'), onClick: () => nativeConnect.mutate() }
+    :
     sub.is_trial && (st === 'warn' || st === 'off')
       ? {
           label: t('subscription.trialUpgrade.buyPaidPlan'),
@@ -139,6 +144,8 @@ export function RvSubscriptionCard({
                     onClick: () => navigate(`/connection?sub=${sub.id}`),
                   };
 
+  const detailPath = isNativeCabinet() ? `/subscriptions/${sub.id}/devices` : `/subscriptions/${sub.id}`;
+
   const autopayText = sub.is_daily
     ? t('rv.subs.dailyCharge')
     : st === 'off'
@@ -155,7 +162,7 @@ export function RvSubscriptionCard({
       onClick={(e) => {
         if (!e.currentTarget.contains(e.target as Node)) return;
         if ((e.target as HTMLElement).closest('a,button,[role="switch"],input')) return;
-        navigate(`/subscriptions/${sub.id}`);
+        navigate(detailPath);
       }}
       className={cn(
         'flex cursor-pointer flex-col gap-3.5 rounded-[22px] border-2 bg-dark-900 p-5',
@@ -256,26 +263,27 @@ export function RvSubscriptionCard({
         <button
           type="button"
           onClick={cta.onClick}
-          disabled={pause.isPending}
-          aria-busy={canPause && pause.isPending}
-          className={cn('btn flex-1', cta.primary ? 'btn-primary !shadow-none' : 'btn-secondary')}
+          disabled={pause.isPending || nativeConnect.isPending}
+          aria-busy={pause.isPending || nativeConnect.isPending}
+          className={cn('btn flex-1', cta.primary || nativeSelected ? 'btn-primary !shadow-none' : 'btn-secondary')}
         >
-          {cta.label}
+          {nativeConnect.isPending ? t('common.loading') : cta.label}
         </button>
         <Link
-          to={`/subscriptions/${sub.id}`}
+          to={detailPath}
           className="btn btn-secondary hidden !px-5 lg:inline-flex"
         >
           {t('rv.subs.open')}
         </Link>
         <Link
-          to={`/subscriptions/${sub.id}`}
+          to={detailPath}
           className="rv-ibtn lg:hidden"
           aria-label={t('rv.subs.open')}
         >
           <ChevronRightIcon className="h-5 w-5" />
         </Link>
       </div>
+      {nativeConnect.isError && <p role="alert" className="text-sm text-error-400">{getErrorMessage(nativeConnect.error,t)}</p>}
       {canPause && pause.isError && (
         <p role="alert" className="text-sm text-error-400">
           {getErrorMessage(pause.error, t)}

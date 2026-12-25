@@ -1,3 +1,5 @@
+import { resolvePayHotTarget } from '@/utils/payhotRecurring';
+import { TariffCopyChoiceSheet } from '../components/subscription/purchase/TariffCopyChoiceSheet';
 import { resolveCisPayTarget } from '@/utils/cispayRecurring';
 import { useEffect, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
@@ -79,6 +81,8 @@ export default function SubscriptionPurchase() {
   // Tariffs mode state
   const [selectedTariff, setSelectedTariff] = useState<Tariff | null>(null);
   const [selectedPeriodDays, setSelectedPeriodDays] = useState<number | undefined>();
+  const [copyChoiceTariff, setCopyChoiceTariff] = useState<Tariff | null>(null);
+  const [buyAsCopy, setBuyAsCopy] = useState(false);
   const [showTariffPurchase, setShowTariffPurchase] = useState(false);
   useEffect(() => {
     const tariffId = Number(searchParams.get('tariff'));
@@ -104,6 +108,8 @@ export default function SubscriptionPurchase() {
     // setShowPurchaseForm moved into <ClassicPurchaseWizard>'s own useCloseOnSuccessNotification
     setShowTariffPurchase(false);
     setSwitchTariffId(null);
+    setCopyChoiceTariff(null);
+    setBuyAsCopy(false);
 
     setSelectedTariff(null);
     // (selectedTariffPeriod lives inside <TariffPurchaseForm> now; unmount clears it)
@@ -394,26 +400,32 @@ export default function SubscriptionPurchase() {
               isMultiTariff={isMultiTariff}
               subscriptionId={subscriptionId}
               onSelectTariff={(tariff, periodDays) => {
+                setBuyAsCopy(false);
                 setSelectedTariff(tariff);
                 setSelectedPeriodDays(periodDays);
                 setShowTariffPurchase(true);
               }}
               onSwitchTariff={(tariffId) => setSwitchTariffId(tariffId)}
+              onChooseCopy={setCopyChoiceTariff}
             />
           ) : (
             selectedTariff && (
               /* Tariff Purchase Form (extracted into its own component) */
               <TariffPurchaseForm
-                key={selectedTariff.id}
+                key={`${selectedTariff.id}:${buyAsCopy}`}
+                asCopy={buyAsCopy}
+                payhotPurchaseEnabled={purchaseOptions?.payhot_recurrent_enabled === true}
+                payhotMethods={purchaseOptions?.payhot_recurrent_methods ?? []}
+                payhotSubscriptionId={buyAsCopy ? undefined : resolvePayHotTarget(subscriptionId, subscription, selectedTariff.id, isMultiTariff)}
                 initialPeriodDays={selectedPeriodDays}
-                cispaySubscriptionId={resolveCisPayTarget(
+                cispaySubscriptionId={buyAsCopy ? undefined : resolveCisPayTarget(
                   subscriptionId,
                   subscription,
                   selectedTariff.id,
                   isMultiTariff,
                 )}
                 tariff={selectedTariff}
-                subscriptionId={subscriptionId}
+                subscriptionId={buyAsCopy ? undefined : subscriptionId}
                 balanceKopeks={purchaseOptions?.balance_kopeks}
                 sbpPurchaseEnabled={
                   isTariffsMode &&
@@ -441,6 +453,7 @@ export default function SubscriptionPurchase() {
                 onBack={() => {
                   setShowTariffPurchase(false);
                   setSelectedTariff(null);
+                  setBuyAsCopy(false);
                 }}
               />
             )
@@ -448,6 +461,11 @@ export default function SubscriptionPurchase() {
         </div>
       )}
 
+      {copyChoiceTariff && (
+        <TariffCopyChoiceSheet tariff={copyChoiceTariff} subscriptions={multiSubData?.subscriptions}
+          onClose={() => setCopyChoiceTariff(null)}
+          onBuyAnother={(tariff) => { setCopyChoiceTariff(null); setBuyAsCopy(true); setSelectedTariff(tariff); setSelectedPeriodDays(undefined); setShowTariffPurchase(true); }} />
+      )}
       {/* Purchase/Extend Section - Classic Mode */}
       {classicOptions && classicOptions.periods.length > 0 && (
         <ClassicPurchaseWizard

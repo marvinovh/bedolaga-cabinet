@@ -40,6 +40,7 @@ export interface TariffPickerGridProps {
   switchSelection?: boolean;
   /** periodDays — период, выбранный переключателем витрины. */
   onSelectTariff: (tariff: Tariff, periodDays?: number) => void;
+  onChooseCopy?: (tariff: Tariff) => void;
   onSwitchTariff: (tariffId: number) => void;
 }
 
@@ -62,6 +63,7 @@ export function TariffPickerGrid({
   switchSelection = false,
   onSelectTariff,
   onSwitchTariff,
+  onChooseCopy = onSelectTariff,
 }: TariffPickerGridProps) {
   const { t } = useTranslation();
   const navigate = useNavigate();
@@ -198,6 +200,7 @@ export function TariffPickerGrid({
 
   const renewSubId = selected ? purchasedSubId(selected) : undefined;
   const go = () => {
+    if (selected && selectedAction === 'chooseCopy') { onChooseCopy(selected); return; }
     if (selected && isMultiTariff && selected.is_purchased) {
       navigate(renewSubId ? `/subscriptions/${renewSubId}/renew` : '/subscriptions');
       return;
@@ -427,7 +430,7 @@ export function TariffPickerGrid({
                     : undefined
                 }
               >
-                {isMultiTariff && selected.is_purchased
+                {selectedAction === 'chooseCopy' ? t('subscription.copies.choose') : isMultiTariff && selected.is_purchased
                   ? t('rv.pick.renew')
                   : selectedAction === 'switch'
                     ? t(

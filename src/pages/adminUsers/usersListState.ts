@@ -32,6 +32,7 @@ export interface UsersListState {
   tariff: string;
   group: string;
   campaign: string;
+  richApp: string;
   sort: SortKey;
   /** Пусто — привычное направление ключа; в адрес пишется только обратное. */
   dir: '' | SortDirection;
@@ -88,6 +89,7 @@ export const DEFAULT_STATE: UsersListState = {
   tariff: '',
   group: '',
   campaign: '',
+  richApp: '',
   sort: 'created',
   dir: '',
   view: 'all',
@@ -182,6 +184,7 @@ export function parseUsersListState(params: URLSearchParams): UsersListState {
     tariff: params.get('tariff') ?? '',
     group: params.get('group') ?? '',
     campaign: params.get('campaign') ?? '',
+    richApp: params.get('richApp') === 'yes' ? 'yes' : '',
     sort: pick(params.get('sort'), sortKeysForView(view), base.sort),
     dir: pick<'' | SortDirection>(params.get('dir'), SORT_DIRECTIONS, base.dir),
     view,
@@ -233,6 +236,7 @@ export function buildUsersQuery(state: UsersListState): UsersQuery {
   if (state.tariff) query.tariff_id = state.tariff;
   if (state.group) query.promo_group_id = Number(state.group);
   if (state.campaign) query.campaign_id = Number(state.campaign);
+  if (state.richApp) query.rich_app = true;
   // «Онлайн» — подключён к VPN сейчас: бот спрашивает панель, а не смотрит на кнопки в боте.
   if (state.view === 'online') query.online = true;
   if (state.view === 'grace') query.in_grace = true;
@@ -250,6 +254,7 @@ export function hasActiveFilters(state: UsersListState): boolean {
       state.tariff ||
       state.group ||
       state.campaign ||
+      state.richApp ||
       state.view !== 'all',
   );
 }

@@ -70,23 +70,8 @@ export default function RenewSubscription() {
   const renewalAttempt = useRef<{ signature: string; id: string; endDate: string } | null>(null);
   const renewMutation = useMutation({
     retry: false,
-    mutationFn: (periodDays: number) => {
-      if (!subId || !subscription?.end_date) throw new Error(t('common.error'));
-      const signature = JSON.stringify([subId, periodDays, subscription.end_date]);
-      if (renewalAttempt.current?.signature !== signature) {
-        renewalAttempt.current = {
-          signature,
-          id: crypto.randomUUID(),
-          endDate: subscription.end_date,
-        };
-      }
-      return subscriptionApi.renewSubscription(
-        periodDays,
-        subId,
-        renewalAttempt.current.id,
-        renewalAttempt.current.endDate,
-      );
-    },
+    mutationFn: (periodDays: number) =>
+      subscriptionApi.renewSubscription(periodDays, subId, subscription?.end_date),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['subscription', subId] });
       queryClient.invalidateQueries({ queryKey: ['subscriptions-list'] });

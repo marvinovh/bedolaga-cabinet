@@ -1,3 +1,4 @@
+import { isNativeCabinet } from '../native/bridge';
 import { getLocalizedApiErrorMessage } from '../utils/api-error-display';
 import { useState } from 'react';
 import { hasLegacySubscription } from '../utils/legacySubscription';
@@ -53,7 +54,9 @@ function EmptyState({ onBuy }: { onBuy: () => void }) {
 }
 
 export default function Subscriptions() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const native = isNativeCabinet();
+  const english = i18n.language.startsWith('en');
   const navigate = useNavigate();
   const { isDark } = useTheme();
   const g = getGlassColors(isDark);
@@ -68,7 +71,8 @@ export default function Subscriptions() {
     refetchOnMount: 'always',
   });
 
-  const subscriptions = data?.subscriptions ?? [];
+  const subscriptions = (data?.subscriptions ?? []).filter((sub) => !isNativeCabinet() ||
+    (sub.status !== 'expired' && (!sub.end_date || new Date(sub.end_date).getTime() > Date.now())));
   const isMultiTariff = data?.multi_tariff_enabled ?? false;
   const hasNoSubscriptions = !isLoading && subscriptions.length === 0;
   // Есть ли хотя бы одна НАСТОЯЩАЯ (платная, не триал) живая подписка. От этого
@@ -144,7 +148,7 @@ export default function Subscriptions() {
   });
 
   // Single-tariff mode with one subscription: skip list, go directly to detail
-  if (data && !isMultiTariff && subscriptions.length === 1) {
+  if (!isNativeCabinet() && data && !isMultiTariff && subscriptions.length === 1) {
     return <Navigate to={`/subscriptions/${subscriptions[0].id}`} replace />;
   }
 
@@ -152,9 +156,21 @@ export default function Subscriptions() {
     <div className="space-y-4 lg:space-y-6">
       {/* Шапка (макеты «02d» / «17 · Мои подписки») */}
       <div className="flex flex-wrap items-end justify-between gap-4">
-        <div className="min-w-0">
-          <h1 className="rv-title !text-[52px] lg:!text-[72px]">
-            {t('rv.subs.title1')} <span className="rv-pill">{t('rv.subs.title2')}</span>
+        <div className={native ? 'native-subscriptions-heading' : 'min-w-0'}>
+          <h1
+            className={native ? 'rv-title native-subscriptions-title' : 'rv-title !text-[52px] lg:!text-[72px]'}
+            lang={native ? (english ? 'en' : 'ru') : undefined}
+          >
+            {native ? (
+              <>
+                <span>{english ? 'ACTIVE' : 'АКТИВНЫЕ'}</span>{' '}
+                <span className="rv-pill">{english ? 'SUBSCRIPTIONS' : 'ПОДПИСКИ'}</span>
+              </>
+            ) : (
+              <>
+                {t('rv.subs.title1')} <span className="rv-pill">{t('rv.subs.title2')}</span>
+              </>
+            )}
           </h1>
           {subscriptions.length > 0 && (
             <div className="mt-3 flex flex-wrap gap-1.5">
@@ -185,7 +201,7 @@ export default function Subscriptions() {
             </div>
           )}
         </div>
-        {!isLoading && !hasLegacy && hasActivePaid && (
+        {!isLoading && !isNativeCabinet() && !hasLegacy && hasActivePaid && (
           <button
             onClick={() => navigate('/subscription/purchase')}
             className="btn btn-secondary hidden lg:inline-flex"
@@ -251,7 +267,7 @@ export default function Subscriptions() {
               price={monthPrice(sub.tariff_id)}
             />
           ))}
-          {!hasLegacy && hasActivePaid && (
+          {!isNativeCabinet() && !hasLegacy && hasActivePaid && (
             <button
               type="button"
               onClick={() => navigate('/subscription/purchase')}

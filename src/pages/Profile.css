@@ -183,3 +183,16 @@
     width: 100%;
   }
 }
+
+/* Native app: settings use the full page width below the account identity. */
+.native-app-profile .rv-profile-body {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 24px;
+}
+
+.native-app-profile .rv-profile-chapters,
+.native-app-profile .rv-profile-chapter-body,
+.native-app-profile .native-settings {
+  width: 100%;
+  min-width: 0;
+}

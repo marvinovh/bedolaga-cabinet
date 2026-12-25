@@ -22,6 +22,7 @@ import {
   UserIcon,
   GamepadIcon,
   ClipboardIcon,
+  TicketIcon,
   CogIcon,
   WheelIcon,
   GiftIcon,
@@ -46,6 +47,7 @@ interface AppHeaderProps {
   hasContests?: boolean;
   hasPolls?: boolean;
   giftEnabled?: boolean;
+  hasRaffles?: boolean;
 }
 
 export function AppHeader({
@@ -60,6 +62,7 @@ export function AppHeader({
   hasContests,
   hasPolls,
   giftEnabled,
+  hasRaffles,
 }: AppHeaderProps) {
   const { t } = useTranslation();
   const location = useLocation();
@@ -109,6 +112,7 @@ export function AppHeader({
     { path: '/subscriptions', label: t('nav.subscription'), icon: SubscriptionIcon },
     ...(hasContests ? [{ path: '/contests', label: t('nav.contests'), icon: GamepadIcon }] : []),
     ...(hasPolls ? [{ path: '/polls', label: t('nav.polls'), icon: ClipboardIcon }] : []),
+    ...(hasRaffles ? [{ path: '/raffles', label: t('nav.raffles'), icon: TicketIcon }] : []),
     ...(wheelEnabled ? [{ path: '/wheel', label: t('nav.wheel'), icon: WheelIcon }] : []),
     ...(giftEnabled ? [{ path: '/gift', label: t('nav.gift'), icon: GiftIcon }] : []),
   ];

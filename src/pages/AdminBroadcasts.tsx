@@ -3,6 +3,8 @@ import { useNavigate } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { adminBroadcastsApi } from '../api/adminBroadcasts';
+import { statsApi } from '../api/admin';
+import { usePermissionStore } from '@/store/permissions';
 import { usePlatform } from '../platform/hooks/usePlatform';
 import {
   BackIcon,
@@ -65,9 +67,17 @@ function StatusBadge({ status }: { status: string }) {
 
 // Main component
 export default function AdminBroadcasts() {
+  const canSend = usePermissionStore((state) => state.hasPermission('broadcasts:send'));
   const { t } = useTranslation();
   const navigate = useNavigate();
   const { capabilities } = usePlatform();
+  const canReadPush = usePermissionStore((state) => state.hasPermission('broadcasts:send'));
+  const [pushPage, setPushPage] = useState(0);
+  const pushHistory = useQuery({
+    queryKey: ['rich-app-push-history', pushPage],
+    queryFn: () => statsApi.getRichAppPushHistory(pushPage * 20),
+    enabled: canReadPush,
+  });
 
   const [page, setPage] = useState(0);
   const limit = 20;
@@ -141,13 +151,15 @@ export default function AdminBroadcasts() {
           >
             <RefreshIcon />
           </button>
-          <button
-            onClick={() => navigate('/admin/broadcasts/create')}
-            className="flex items-center gap-2 rounded-lg bg-accent-500 px-4 py-2 text-on-accent transition-colors hover:bg-accent-600"
-          >
-            <PlusIcon />
-            <span className="hidden sm:inline">{t('admin.broadcasts.create')}</span>
-          </button>
+          {canSend && (
+            <button
+              onClick={() => navigate('/admin/broadcasts/create')}
+              className="flex items-center gap-2 rounded-lg bg-accent-500 px-4 py-2 text-on-accent transition-colors hover:bg-accent-600"
+            >
+              <PlusIcon />
+              <span className="hidden sm:inline">{t('admin.broadcasts.create')}</span>
+            </button>
+          )}
         </div>
       </div>
 
@@ -225,6 +237,27 @@ export default function AdminBroadcasts() {
           ))}
         </div>
       )}
+
+      {canReadPush && <section className="space-y-3 rounded-xl border border-dark-700 bg-dark-800/50 p-4">
+        <h2 className="text-lg font-bold text-dark-100">История push уведомлений Rich VPN App</h2>
+        {pushHistory.isError && <p role="alert" className="text-sm text-error-400">Не удалось загрузить историю push.</p>}
+        {pushHistory.data?.items.length === 0 && <p className="text-sm text-dark-400">Отправок пока нет.</p>}
+        {pushHistory.data?.items.map((item) => <details key={item.id} className="rounded-lg border border-dark-700 p-3 text-sm text-dark-300">
+          <summary className="cursor-pointer font-medium text-dark-100">
+            {new Date(item.created_at).toLocaleString('ru-RU')} · {item.admin_name || `#${item.admin_id}`} · {item.title}
+          </summary>
+          <p className="mt-2 whitespace-pre-wrap">{item.body}</p>
+          <p className="mt-2">Устройств: {item.total}; отправлено: {item.sent}; ошибок: {item.failed}</p>
+          <p>Кому: {item.recipient_user_ids.length ? item.recipient_user_ids.map((id, index) => <span key={id}>
+            {index > 0 ? ', ' : ''}<a className="text-accent-400 underline" href={`/admin/users/${id}`}>#{id}</a>
+          </span>) : 'аккаунт не определён'}</p>
+        </details>)}
+        {(pushHistory.data?.total ?? 0) > 20 && <div className="flex gap-3">
+          <button type="button" className="btn-secondary" disabled={pushPage === 0} onClick={() => setPushPage((value) => value - 1)}>Назад</button>
+          <span>{pushPage + 1} / {Math.ceil((pushHistory.data?.total ?? 0) / 20)}</span>
+          <button type="button" className="btn-secondary" disabled={(pushPage + 1) * 20 >= (pushHistory.data?.total ?? 0)} onClick={() => setPushPage((value) => value + 1)}>Далее</button>
+        </div>}
+      </section>}
 
       {/* Pagination */}
       {totalPages > 1 && (

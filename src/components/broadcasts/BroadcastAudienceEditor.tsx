@@ -11,6 +11,7 @@ import {
   type BroadcastFilter,
   type TariffFilter,
 } from '../../api/adminBroadcasts';
+import { richAppPlatforms } from './richAppPlatforms';
 import { DateField } from '../DateField';
 import { ExternalLinkIcon } from '../icons/extended-icons';
 
@@ -273,6 +274,15 @@ export function BroadcastAudienceEditor({
       ],
     },
     {
+      field: 'rich_app',
+      label: 'Rich VPN App',
+      kind: 'select',
+      values: [
+        { value: 'all', label: t('admin.broadcasts.atomic.allPlatforms', 'Все платформы') },
+        ...Object.entries(richAppPlatforms).map(([value, label]) => ({ value, label })),
+      ],
+    },
+    {
       field: 'subscription_status',
       label: t('admin.broadcasts.atomic.subscriptionStatus', 'Статус подписки'),
       kind: 'select',
@@ -287,7 +297,7 @@ export function BroadcastAudienceEditor({
       kind: 'select',
       values: [
         { value: 'trial', label: t('admin.broadcasts.atomic.trial', 'Триальная') },
-        { value: 'paid', label: t('admin.broadcasts.atomic.paid', 'Оплаченная') },
+        { value: 'paid', label: t('admin.broadcasts.atomic.paid', 'Полная') },
       ],
     },
     {
@@ -487,7 +497,10 @@ export function BroadcastAudienceEditor({
                     changeCondition(index, {
                       field: event.target.value,
                       operator: next?.kind === 'date' ? 'before' : 'eq',
-                      value: next?.kind === 'fixed' ? next.values?.[0]?.value || '' : '',
+                      value:
+                        next?.kind === 'fixed' || next?.field === 'rich_app'
+                          ? next.values?.[0]?.value || ''
+                          : '',
                       value_to: null,
                       label: null,
                     });
@@ -523,6 +536,10 @@ export function BroadcastAudienceEditor({
                       {t('admin.broadcasts.atomic.between', 'Между датами')}
                     </option>
                   </select>
+                ) : condition.field === 'rich_app' ? (
+                  <span className="flex items-center justify-center text-sm text-dark-300">
+                    {t('admin.broadcasts.atomic.appInstalled', 'Установлено')}
+                  </span>
                 ) : choice?.kind === 'number' || choice?.kind === 'fixed' ? (
                   <span className="flex items-center justify-center text-center text-sm text-dark-400">
                     {choice.kind === 'number'
@@ -601,13 +618,19 @@ export function BroadcastAudienceEditor({
                   </span>
                 ) : (
                   <select
-                    aria-label={t('admin.broadcasts.audience.value', 'Значение')}
+                    aria-label={
+                      condition.field === 'rich_app'
+                        ? t('admin.broadcasts.atomic.richAppPlatform', 'Платформа Rich VPN')
+                        : t('admin.broadcasts.audience.value', 'Значение')
+                    }
                     value={condition.value}
                     onChange={(event) => changeCondition(index, { value: event.target.value })}
                     disabled={!condition.field}
                     className="input min-w-0"
                   >
-                    <option value="">{t('admin.broadcasts.audience.value', 'Значение')}</option>
+                    {condition.field !== 'rich_app' && (
+                      <option value="">{t('admin.broadcasts.audience.value', 'Значение')}</option>
+                    )}
                     {(choice?.values || []).map((value) => (
                       <option key={value.value} value={value.value}>
                         {value.label}

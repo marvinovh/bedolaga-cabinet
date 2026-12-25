@@ -1,8 +1,8 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 
-import type { SalesStatsParams } from '../api/adminSalesStats';
+import { getSalesPeriod, SALES_PERIODS } from '../utils/salesPeriod';
 import { salesStatsApi } from '../api/adminSalesStats';
 import { SALES_STATS } from '../constants/salesStats';
 import { useCurrency } from '../hooks/useCurrency';
@@ -22,32 +22,6 @@ type TabId = 'trials' | 'sales' | 'renewals' | 'addons' | 'deposits' | 'payment'
 
 type Delta = { percent: number; trend: 'up' | 'down' | 'stable' };
 
-/** Same-length window immediately before the selected one, for period-over-period
- * deltas. Returns null for "all time" — nothing meaningful to compare against. */
-function getPreviousPeriodParams(period: {
-  days?: number;
-  startDate?: string;
-  endDate?: string;
-}): SalesStatsParams | null {
-  if (period.startDate && period.endDate) {
-    const start = new Date(period.startDate).getTime();
-    const length = new Date(period.endDate).getTime() - start;
-    return {
-      start_date: new Date(start - length).toISOString(),
-      end_date: new Date(start).toISOString(),
-    };
-  }
-  if (period.days !== undefined && period.days > 0) {
-    const dayMs = 86_400_000;
-    const now = Date.now();
-    return {
-      start_date: new Date(now - 2 * period.days * dayMs).toISOString(),
-      end_date: new Date(now - period.days * dayMs).toISOString(),
-    };
-  }
-  return null;
-}
-
 function computeDelta(current: number, previous: number): Delta | null {
   if (previous === 0) return current === 0 ? null : { percent: 100, trend: 'up' };
   const percent = Math.round(((current - previous) / previous) * 1000) / 10;
@@ -60,13 +34,24 @@ export default function AdminSalesStats() {
   const money = (kopeks: number) =>
     `${formatAmount(kopeks / SALES_STATS.KOPEKS_DIVISOR, 0)} ${currencySymbol}`;
 
-  const [days, setDays] = useState(30);
+  const [{ period, params, prevParams }, setPeriod] = useState(() => getSalesPeriod(30));
   const [activeTab, setActiveTab] = useState<TabId>('sales');
   const [showDetails, setShowDetails] = useState(false);
   const [method, setMethod] = useState<string>('all');
 
-  const params: SalesStatsParams = useMemo(() => ({ days }), [days]);
-  const prevParams = useMemo(() => getPreviousPeriodParams({ days }), [days]);
+  useEffect(() => {
+    if (typeof period === 'number') return;
+    const refresh = () => {
+      if (!document.hidden) setPeriod(getSalesPeriod(period));
+    };
+    const timer = window.setInterval(refresh, SALES_STATS.STALE_TIME);
+    document.addEventListener('visibilitychange', refresh);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', refresh);
+    };
+  }, [period]);
+
   const q = <T,>(key: string, fn: () => Promise<T>, enabled = true) => ({
     queryKey: ['sales-stats', key, params],
     queryFn: fn,
@@ -80,9 +65,8 @@ export default function AdminSalesStats() {
   );
   const { data: prevSummary } = useQuery({
     queryKey: ['sales-stats', 'summary', prevParams],
-    queryFn: () => salesStatsApi.getSummary(prevParams as SalesStatsParams),
+    queryFn: () => salesStatsApi.getSummary(prevParams),
     staleTime: SALES_STATS.STALE_TIME,
-    enabled: prevParams !== null,
   });
   const { data: sales } = useQuery(q('subscriptions', () => salesStatsApi.getSales(params)));
   const { data: trials } = useQuery(q('trials', () => salesStatsApi.getTrials(params)));
@@ -223,18 +207,29 @@ export default function AdminSalesStats() {
           <p className="text-[13px] font-medium text-dark-400">{t('rv.sl.crumb')}</p>
           <h1 className="rv-d mt-1 text-[44px] text-dark-100 lg:text-[56px]">{t('rv.sl.title')}</h1>
         </div>
-        <div className="flex w-full items-center gap-3 lg:w-auto">
-          <div className="rv-seg flex-1 lg:w-[340px] lg:flex-none" role="tablist">
-            {[7, 30, 365].map((d) => (
+        <div className="flex w-full flex-wrap items-center justify-end gap-3 lg:w-auto">
+          <div
+            className="rv-seg !grid w-full grid-cols-6 sm:!flex sm:w-auto sm:flex-1 lg:flex-none"
+            role="tablist"
+          >
+            {SALES_PERIODS.map((value) => (
               <button
-                key={d}
+                key={value}
                 type="button"
                 role="tab"
-                aria-selected={days === d}
-                className={days === d ? 'on' : undefined}
-                onClick={() => setDays(d)}
+                aria-selected={period === value}
+                className={cn(
+                  'sm:!flex-auto sm:whitespace-nowrap lg:!px-4',
+                  typeof value === 'string' ? 'col-span-3' : 'col-span-2',
+                  period === value && 'on',
+                )}
+                onClick={() => setPeriod(getSalesPeriod(value))}
               >
-                {d === 365 ? t('rv.sl.year') : t('rv.pick.days', { count: d })}
+                {typeof value === 'string'
+                  ? t(`rv.sl.${value}`)
+                  : value === 365
+                    ? t('rv.sl.year')
+                    : t('rv.pick.days', { count: value })}
               </button>
             ))}
           </div>

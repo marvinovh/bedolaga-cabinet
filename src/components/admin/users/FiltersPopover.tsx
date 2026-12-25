@@ -5,7 +5,7 @@ import { CheckIcon, ChevronDownIcon, FilterIcon } from '@/components/icons';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/primitives';
 import { cn } from '@/lib/utils';
 
-export type FilterKey = 'status' | 'sub' | 'tariff' | 'group' | 'campaign';
+export type FilterKey = 'status' | 'sub' | 'tariff' | 'group' | 'campaign' | 'richApp';
 
 export interface FilterField {
   key: FilterKey;
