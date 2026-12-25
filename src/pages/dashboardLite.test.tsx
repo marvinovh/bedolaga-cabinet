@@ -2,6 +2,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
+import { PlatformProvider } from '@/platform';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 /**
@@ -18,6 +19,10 @@ vi.mock('react-i18next', () => ({
   }),
   Trans: ({ children }: { children?: unknown }) => children ?? null,
   initReactI18next: { type: '3rdParty', init: () => {} },
+}));
+
+vi.mock('@/hooks/useBranding', () => ({
+  useBranding: () => ({ appName: 'Rich VPN', logoLetter: 'R', hasCustomLogo: false, logoUrl: null }),
 }));
 
 vi.mock('@/hooks/useCurrency', () => ({
@@ -74,9 +79,11 @@ function renderScreen() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={client}>
-      <MemoryRouter>
-        <DashboardLite />
-      </MemoryRouter>
+      <PlatformProvider>
+        <MemoryRouter>
+          <DashboardLite />
+        </MemoryRouter>
+      </PlatformProvider>
     </QueryClientProvider>,
   );
 }
