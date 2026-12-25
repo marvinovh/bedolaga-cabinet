@@ -258,17 +258,22 @@
   height: 23cqh;
   width: 94%;
   gap: 1.2cqw;
-  align-items: end;
+  align-items: start;
   margin: 2cqh 0 4cqh;
 }
 .rw-bars > div {
-  height: 100%;
+  position: relative;
+  height: calc(100% - 1.5em);
   flex: 1;
   display: flex;
   flex-direction: column;
   justify-content: end;
   gap: 6px;
   font-size: min(3.5cqw, 3.8cqh);
+}
+.rw-bars span {
+  position: absolute;
+  inset: calc(100% + 5px) 0 auto;
 }
 .rw-bars i {
   border-radius: 20px;

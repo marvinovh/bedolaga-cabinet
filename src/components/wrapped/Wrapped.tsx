@@ -20,7 +20,8 @@ import './wrapped.css';
 interface Summary {
   total: number;
   days: number;
-  record: string;
+  historyComplete?: boolean;
+  record: string | null;
   recordBytes: number;
   months: number[];
   favorite: string | null;
@@ -39,7 +40,6 @@ const flag = (code: string) =>
   String.fromCodePoint(...Array.from(code, (c) => 127397 + c.charCodeAt(0)));
 const num = (n: number) => n.toLocaleString('ru-RU', { maximumFractionDigits: 2 });
 const gb = (n: number) => (n > 0 && n < 1e7 ? '< 0,01' : num(n / 1e9));
-const detail = 'По данным с 24 марта';
 const shield =
   'M0 -181 Q10 -181 144 -129 Q163 -122 162 -96 L160 0 C157 86 83 152 0 181 C-83 152 -157 86 -160 0 L-162 -96 Q-163 -122 -144 -129 Q-10 -181 0 -181Z';
 const orbit = 'M 0 -178 A 178 178 0 1 1 0 178 A 178 178 0 1 1 0 -178';
@@ -79,6 +79,11 @@ function quantity(n: number, one: string, few: string, many: string) {
 }
 
 function slides(d: Summary) {
+  const complete =
+    d.historyComplete === true &&
+    d.months?.length === 12 &&
+    d.months.reduce((sum, value) => sum + value, 0) === d.total;
+  const detail = complete ? 'За 2026 год' : 'По сохранившимся данным за 2026 год';
   const pages: { art: number; body: ReactNode; note: string }[] = [];
   function add(i: number, body: ReactNode, note = '') {
     pages.push({ art: i, body, note });
@@ -170,26 +175,30 @@ function slides(d: Summary) {
     add(
       5,
       <>
-        <p>Самый активный месяц</p>
+        <p>{complete ? 'Самый активный месяц' : 'Больше всего трафика'}</p>
         <h2 className="rv-d">
           {new Date(2026, month, 1).toLocaleDateString('ru', { month: 'long' })}
         </h2>
         <b>{gb(peak)} ГБ</b>
-        <div className="rw-bars">
-          {d.months.map((v, i) => (
-            <div key={i}>
-              <i
-                style={{
-                  height: Math.max(2, (v / peak) * 100) + '%',
-                  background: i === month ? 'var(--rv-acc)' : '#ffffff65',
-                  animationDelay: i * 40 + 'ms',
-                }}
-              />
-              {'ЯФМАМИИАСОНД'[i]}
-            </div>
-          ))}
-        </div>
-        <p>Рекорд за день · {date}</p>
+        {complete && (
+          <div className="rw-bars">
+            {d.months.map((v, i) => (
+              <div key={i}>
+                <i
+                  style={{
+                    height: (v / peak) * 100 + '%',
+                    background: i === month ? 'var(--rv-acc)' : '#ffffff65',
+                    animationDelay: i * 40 + 'ms',
+                  }}
+                />
+                <span>{'ЯФМАМИИАСОНД'[i]}</span>
+              </div>
+            ))}
+          </div>
+        )}
+        <p>
+          {complete ? 'Рекорд за день' : 'Максимум за день'} · {date}
+        </p>
         <b>{gb(d.recordBytes)} ГБ</b>
       </>,
       detail,
