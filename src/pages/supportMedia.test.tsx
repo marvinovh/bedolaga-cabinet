@@ -13,11 +13,11 @@ const ticket = {
   messages: [],
 };
 vi.mock('react-i18next', () => ({
-  useTranslation: () => ({ t: (key: string) => key }),
+  useTranslation: () => ({ t: (key: string) => key, i18n: { language: 'ru' } }),
   initReactI18next: { type: '3rdParty', init: () => {} },
 }));
 vi.mock('../api/info', () => ({
-  infoApi: { getSupportConfig: async () => ({ tickets_enabled: true }) },
+  infoApi: { getSupportConfig: async () => ({ tickets_enabled: true }), getFaqPages: async () => [] },
 }));
 vi.mock('@/platform', () => ({
   usePlatform: () => ({
@@ -55,7 +55,7 @@ it.each(['create', 'reply'])('preserves mixed image and video types on %s', asyn
     </QueryClientProvider>,
   );
   if (mode === 'create') {
-    fireEvent.click(await screen.findByRole('button', { name: 'support.newTicket' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'rv.help.write' }));
     fireEvent.change(screen.getByLabelText('support.subject'), {
       target: { value: 'Media check' },
     });
@@ -92,9 +92,10 @@ it.each(['create', 'reply'])('preserves mixed image and video types on %s', asyn
   expect(input.accept).toContain('video/mp4');
 });
 
-it('on a phone shows the new ticket form that opens below the list', async () => {
+it('on a phone scrolls to the newly opened ticket form', async () => {
   const scroll = vi.fn();
   Element.prototype.scrollIntoView = scroll;
+  vi.stubGlobal('matchMedia', vi.fn(() => ({matches:false})));
   render(
     <QueryClientProvider
       client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
@@ -102,10 +103,11 @@ it('on a phone shows the new ticket form that opens below the list', async () =>
       <Support />
     </QueryClientProvider>,
   );
-  const open = await screen.findByRole('button', { name: 'support.newTicket' });
+  const open = await screen.findByRole('button', { name: 'rv.help.write' });
   expect(scroll).not.toHaveBeenCalled();
   fireEvent.click(open);
   await waitFor(() => expect(scroll).toHaveBeenCalledTimes(1));
   const card = scroll.mock.contexts[0] as Element;
   expect(card.contains(screen.getByLabelText('support.subject'))).toBe(true);
+  vi.unstubAllGlobals();
 });

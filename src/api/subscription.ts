@@ -239,15 +239,19 @@ export const subscriptionApi = {
   renewSubscription: async (
     periodDays: number,
     subscriptionId?: number,
-    expectedEndDate?: string,
+    operationOrExpectedEndDate?: string,
+    explicitExpectedEndDate?: string,
   ): Promise<{
     message: string;
     new_end_date: string;
     amount_paid_kopeks: number;
   }> => {
+    const expectedEndDate = explicitExpectedEndDate ?? operationOrExpectedEndDate;
     if (!subscriptionId || !expectedEndDate)
       throw new Error('Renewal requires a subscription snapshot');
-    const operationId = renewalOperationId(subscriptionId, periodDays, expectedEndDate);
+    const operationId = explicitExpectedEndDate && operationOrExpectedEndDate
+      ? operationOrExpectedEndDate
+      : renewalOperationId(subscriptionId, periodDays, expectedEndDate);
     const response = await apiClient.post(
       '/cabinet/subscription/renew',
       ...bodyWithSubId(

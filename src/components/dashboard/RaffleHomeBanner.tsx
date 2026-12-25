@@ -27,14 +27,14 @@ export default function RaffleHomeBanner() {
   const [dismissed, setDismissed] = useState<string[]>(readDismissed);
 
   // Тот же ключ, что у флага навигации в useFeatureFlags: один запрос на оба места.
-  const { data } = useQuery({
+  const { data, isFetching, isError } = useQuery({
     queryKey: ['raffles-summary'],
     queryFn: rafflesApi.getSummary,
     staleTime: 60000,
     retry: false,
   });
 
-  const banner = data?.enabled ? (data.banner ?? null) : null;
+  const banner = !isFetching && !isError && data?.enabled === true ? (data.banner ?? null) : null;
   if (!banner) return null;
   const key = raffleBannerDismissKey(banner.id, banner.status);
   if (dismissed.includes(key)) return null;

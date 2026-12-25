@@ -78,7 +78,7 @@ export function useFeatureFlags() {
   // Розыгрыш виден, только когда бэкенд включил модуль и есть опубликованный
   // активный или замороженный розыгрыш. Старый бэкенд без роута отвечает 404 —
   // retry: false, пункт просто не появляется.
-  const { data: rafflesSummary } = useQuery({
+  const { data: rafflesSummary, isFetching: rafflesFetching, isError: rafflesError } = useQuery({
     queryKey: ['raffles-summary'],
     queryFn: rafflesApi.getSummary,
     enabled: isAuthenticated,
@@ -92,9 +92,8 @@ export function useFeatureFlags() {
     hasContests: contestsCount ? contestsCount.count > 0 : cached.hasContests,
     hasPolls: pollsCount ? pollsCount.count > 0 : cached.hasPolls,
     giftEnabled: giftConfig ? giftConfig.enabled : cached.giftEnabled,
-    hasRaffles: rafflesSummary
-      ? rafflesSummary.enabled && rafflesSummary.has_visible
-      : cached.hasRaffles,
+    // Never use a cached positive flag while the protected user module is unconfirmed.
+    hasRaffles: !rafflesFetching && !rafflesError && rafflesSummary?.enabled === true && rafflesSummary.has_visible === true,
   };
 
   useEffect(() => {

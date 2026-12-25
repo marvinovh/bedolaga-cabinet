@@ -1,3 +1,4 @@
+import { RaffleUserGate } from '@/components/raffles/RaffleUserGate';
 import { safeSession } from './utils/safeStorage';
 import AdminHome from './components/admin/AdminHome';
 import { lazy, Suspense, type ComponentType } from 'react';
@@ -631,9 +632,11 @@ function App() {
           path="/raffles"
           element={
             <ProtectedRoute>
+              <RaffleUserGate>
               <LazyPage>
                 <Raffles />
               </LazyPage>
+              </RaffleUserGate>
             </ProtectedRoute>
           }
         />
@@ -641,9 +644,11 @@ function App() {
           path="/raffles/profile"
           element={
             <ProtectedRoute>
+              <RaffleUserGate>
               <LazyPage>
                 <RaffleProfile />
               </LazyPage>
+              </RaffleUserGate>
             </ProtectedRoute>
           }
         />
@@ -651,9 +656,11 @@ function App() {
           path="/raffles/:id"
           element={
             <ProtectedRoute>
+              <RaffleUserGate>
               <LazyPage>
                 <RaffleDetail />
               </LazyPage>
+              </RaffleUserGate>
             </ProtectedRoute>
           }
         />
@@ -661,9 +668,11 @@ function App() {
           path="/raffles/:id/tickets"
           element={
             <ProtectedRoute>
+              <RaffleUserGate>
               <LazyPage>
                 <RaffleTickets />
               </LazyPage>
+              </RaffleUserGate>
             </ProtectedRoute>
           }
         />

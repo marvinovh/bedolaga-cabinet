@@ -1,3 +1,4 @@
+import { renewalOperationId } from '@/utils/renewalOperation';
 import { getLocalizedApiErrorMessage } from '../utils/api-error-display';
 import { isUncertainPurchaseOutcome } from '@/utils/api-error';
 import { useEffect, useRef, useState } from 'react';
@@ -70,8 +71,15 @@ export default function RenewSubscription() {
   const renewalAttempt = useRef<{ signature: string; id: string; endDate: string } | null>(null);
   const renewMutation = useMutation({
     retry: false,
-    mutationFn: (periodDays: number) =>
-      subscriptionApi.renewSubscription(periodDays, subId, subscription?.end_date),
+    mutationFn: (periodDays: number) => {
+      if (!subId || !subscription?.end_date) throw new Error(t('common.error'));
+      const endDate = subscription.end_date;
+      const signature = JSON.stringify([subId, periodDays, endDate]);
+      if (renewalAttempt.current?.signature !== signature) {
+        renewalAttempt.current = { signature, id: renewalOperationId(subId, periodDays, endDate), endDate };
+      }
+      return subscriptionApi.renewSubscription(periodDays, subId, renewalAttempt.current.id, endDate);
+    },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['subscription', subId] });
       queryClient.invalidateQueries({ queryKey: ['subscriptions-list'] });
