@@ -1,3 +1,4 @@
+import { Wrapped } from '@/components/wrapped/Wrapped';
 import { getLocalizedApiErrorMessage } from '@/utils/api-error-display';
 import { hasUnknownManagedTraffic } from '@/utils/trafficAccounting';
 import ManagedTrafficSummary from '@/components/subscription/ManagedTrafficSummary';
@@ -181,6 +182,7 @@ export default function DashboardLite() {
 
   return (
     <div className="mx-auto w-full max-w-lg">
+      <Wrapped />
       {hasMany ? (
         <ManySubscriptions
           working={subscriptions.some(isWorkingSubscription)}

@@ -1,3 +1,4 @@
+import { Wrapped } from '@/components/wrapped/Wrapped';
 import RaffleHomeBanner from '../components/dashboard/RaffleHomeBanner';
 import PendingLandingPurchases from '../components/dashboard/PendingLandingPurchases';
 import { getLocalizedApiErrorMessage } from '../utils/api-error-display';
@@ -376,6 +377,7 @@ export default function Dashboard() {
           )}
         </div>
 
+        <Wrapped />
         {/* Pending Gift Activations */}
         {pendingGifts && pendingGifts.length > 0 && <PendingGiftCard gifts={pendingGifts} />}
 
