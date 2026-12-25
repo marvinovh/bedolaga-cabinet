@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { PlatformProvider } from '@/platform';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { afterEach, expect, it, vi } from 'vitest';
 import { RvSubscriptionCard } from '@/components/subscription/RvSubscriptionCard';
@@ -16,6 +17,7 @@ vi.mock('@/api/individualServer', () => ({ individualServerApi: {
 } }));
 vi.mock('@/api/subscription', () => ({ subscriptionApi: { updateAutopay: mock.ordinaryAuto, getSubscription: mock.ordinaryDetails,
   getPurchaseOptions: mock.catalogue, getSubscriptions: mock.list, getDevices: mock.devices, getTrialInfo: mock.trial } }));
+vi.mock('@/api/balance', () => ({ balanceApi: { getBalance: async () => ({ balance_kopeks: 100000 }) } }));
 vi.mock('@/hooks/useLiteMode', () => ({ useLiteMode: () => ({ lite: mock.lite }) }));
 vi.mock('@/hooks/useTheme', () => ({ useTheme: () => ({ isDark: true }) }));
 vi.mock('@/hooks/useCurrency', () => ({ useCurrency: () => ({ formatAmount: String, currencySymbol: '₽' }) }));
@@ -42,15 +44,16 @@ function setup(initial: string) {
   mock.ordinaryDetails.mockImplementation(async (requestedId) => ({ subscription: { id: requestedId } }));
   mock.list.mockResolvedValue({ subscriptions: [privateRow], multi_tariff_enabled: false });
   mock.options.mockResolvedValue([{ period_days: 60, price_kopeks: 90000 }]);
+  mock.renew.mockResolvedValue({ new_end_date: '2028-03-19T12:00:00Z', amount_paid_kopeks: 90000 });
   const client = new QueryClient();
-  return render(<QueryClientProvider client={client}><MemoryRouter initialEntries={[initial]}>
+  return render(<QueryClientProvider client={client}><PlatformProvider><MemoryRouter initialEntries={[initial]}>
     <Routes>
       <Route path="/subscriptions" element={<RvSubscriptionCard sub={privateRow} devicesUsed={0} price={null} individualScope individualVerified individualReady />} />
       <Route path="/subscriptions/:subscriptionId" element={<ScopedSubscriptionView>{fallback()}</ScopedSubscriptionView>} />
       <Route path="/connection" element={<ScopedSubscriptionView connect>{fallback()}</ScopedSubscriptionView>} />
       <Route path="/subscriptions/:subscriptionId/renew" element={<RenewSubscription />} />
     </Routes>
-  </MemoryRouter></QueryClientProvider>);
+  </MemoryRouter></PlatformProvider></QueryClientProvider>);
 }
 
 afterEach(() => { cleanup(); mock.lite = false; vi.clearAllMocks(); });
@@ -76,7 +79,7 @@ it('supports refreshing the old exact private detail URL without generic content
 });
 it('uses the scoped 60-day renewal on a legacy private renewal deep link', async () => {
   setup('/subscriptions/88/renew');
-  const confirm = await screen.findByRole('button', { name: 'common.confirm' });
+  const confirm = await screen.findByRole('button', { name: 'subscription.extend' });
   await waitFor(() => expect((confirm as HTMLButtonElement).disabled).toBe(false));
   fireEvent.click(confirm);
   await waitFor(() => expect(mock.options).toHaveBeenCalledWith(id));
@@ -140,8 +143,8 @@ it('renders verified private in the shared compact mode and keeps exact scoped a
   expect(connect.className).toContain('bg-accent-500');
   const more = screen.getByRole('link', { name: 'lite.rows.allSettings' });
   expect(more.getAttribute('href')).toBe('/subscriptions/88?individualServer=1&full=1');
-  fireEvent.click(screen.getByRole('button', { name: 'lite.action.renew' }));
-  const confirm = await screen.findByRole('button', { name: 'common.confirm' });
+  fireEvent.click(screen.getByRole('link', { name: 'lite.action.renew' }));
+  const confirm = await screen.findByRole('button', { name: 'subscription.extend' });
   await waitFor(() => expect((confirm as HTMLButtonElement).disabled).toBe(false));
   expect(mock.options).toHaveBeenCalledWith(id);
   expect(mock.ordinaryDetails).not.toHaveBeenCalled();

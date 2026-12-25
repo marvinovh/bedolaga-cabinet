@@ -12,7 +12,7 @@ vi.mock("@/store/auth", () => ({ useAuthStore: (select: (state: unknown) => unkn
 vi.mock("@/hooks/useCurrency", () => ({ useCurrency: () => ({ formatAmount: String, currencySymbol: "₽" }) }));
 vi.mock("@/hooks/usePromoDiscount", () => ({ usePromoDiscount: () => ({ applyPromoDiscount: (price: number) => ({ price, original: null, percent: null, isPromoGroup: false }) }) }));
 vi.mock("react-i18next", () => ({ useTranslation: () => ({ t: (key: string) => key, i18n: { language: "ru" } }), Trans: ({ children }: {children?: unknown}) => children ?? null, initReactI18next: {type: "3rdParty", init: () => {}} }));
-const tariff = { id: 1, name: "Standard", tier_level: 1, device_limit: 3, traffic_limit_gb: 100, periods: [{ days: 30, price_kopeks: 10000 }], is_available: true, is_current: false, servers: [], servers_count: 0 } as Tariff;
+const tariff: Tariff = { id: 1, name: "Standard", description: null, tier_level: 1, device_limit: 3, traffic_limit_gb: 100, traffic_limit_label: "100 GB", is_unlimited_traffic: false, extra_devices_count: 0, periods: [{ days: 30, months: 1, label: "30 days", price_kopeks: 10000, price_label: "100 ₽", price_per_month_kopeks: 10000, price_per_month_label: "100 ₽" }], is_available: true, is_current: false, servers: [], servers_count: 0 };
 afterEach(() => { cleanup(); vi.clearAllMocks(); });
 for (const Picker of [TariffPickerGrid, TariffPickerLite]) {
   it.each([null, { id: 12, tariff_id: 1, is_active: true } as Subscription])(`offers the personal server for ${Picker.name} with or without a subscription (%s)`, async subscription => {
