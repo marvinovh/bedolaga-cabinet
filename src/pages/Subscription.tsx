@@ -429,6 +429,9 @@ export default function Subscription() {
                       />
                     </button>
                   </div>
+                  {subscription.traffic_reset_mode && subscription.traffic_reset_mode !== 'NO_RESET' && (
+                    <p className="mt-2 text-xs text-dark-400">{t(`subscription.trafficReset.${subscription.traffic_reset_mode}`)}</p>
+                  )}
                   <div className={`mt-3 ${statsLayout}`}>
                     <div className="flex min-w-0 flex-wrap items-baseline gap-x-1.5">
                       <span className="rv-num break-words text-[44px] text-dark-100">
