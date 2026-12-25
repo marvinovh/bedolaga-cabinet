@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { cleanup, render, screen } from '@testing-library/react';
+import { MemoryRouter } from 'react-router';
 import { afterEach, expect, it, vi } from 'vitest';
 import InstallationGuide from './InstallationGuide';
 import type { AppConfig } from '@/types';
@@ -19,10 +20,10 @@ it('drops an old app and its old import when refreshed config no longer contains
   });
   const props = { onOpenDeepLink: vi.fn(), isTelegramWebApp: false, onGoBack: vi.fn() };
   const view = render(
-    <InstallationGuide {...props} appConfig={config('Old app', 'Old instruction')} />,
+    <MemoryRouter><InstallationGuide {...props} appConfig={config('Old app', 'Old instruction')} /></MemoryRouter>,
   );
   expect(await screen.findByText('Old instruction')).toBeTruthy();
-  view.rerender(<InstallationGuide {...props} appConfig={config('New app', 'New instruction')} />);
+  view.rerender(<MemoryRouter><InstallationGuide {...props} appConfig={config('New app', 'New instruction')} /></MemoryRouter>);
   expect(screen.queryByText('Old instruction')).toBeNull();
   expect(await screen.findByText('New instruction')).toBeTruthy();
 });

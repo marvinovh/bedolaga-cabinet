@@ -21,7 +21,7 @@ vi.mock('@/hooks/useTheme', () => ({ useTheme: () => ({ isDark: true }) }));
 vi.mock('@/api/subscription', () => ({
   subscriptionApi: {
     getSubscription: async () => ({
-      subscription: { id: 7, tariff_id: 1, tariff_name: 'Paid', is_trial: false },
+      subscription: { id: 7, tariff_id: 1, tariff_name: 'Paid', is_trial: false, end_date: '2027-01-01T00:00:00Z' },
     }),
     getRenewalOptions: async () => [{ period_days: 30, price_kopeks: 10000, is_highlighted: true }],
     getPurchaseOptions: async () => ({ balance_kopeks: 50000 }),
