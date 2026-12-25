@@ -18,7 +18,8 @@ export type SortKey =
   | 'balance'
   | 'spent'
   | 'traffic'
-  | 'purchases';
+  | 'purchases'
+  | 'appHours';
 /** Направление сортировки; пусто — привычное для ключа (см. NATURAL_DIRECTION). */
 export type SortDirection = 'asc' | 'desc';
 export type ViewKey = 'all' | 'expiring' | 'grace' | 'traffic' | 'nopay' | 'online' | 'blocked';
@@ -33,6 +34,8 @@ export interface UsersListState {
   group: string;
   campaign: string;
   richApp: string;
+  /** Диапазон длительности в часах в формате min:max. */
+  richAppHours: string;
   sort: SortKey;
   /** Пусто — привычное направление ключа; в адрес пишется только обратное. */
   dir: '' | SortDirection;
@@ -61,6 +64,7 @@ export const SORT_KEYS: readonly SortKey[] = [
   'spent',
   'traffic',
   'purchases',
+  'appHours',
 ];
 export const SORT_DIRECTIONS: readonly SortDirection[] = ['asc', 'desc'];
 
@@ -90,6 +94,7 @@ export const DEFAULT_STATE: UsersListState = {
   group: '',
   campaign: '',
   richApp: '',
+  richAppHours: '',
   sort: 'created',
   dir: '',
   view: 'all',
@@ -109,6 +114,7 @@ const SORT_TO_API: Record<SortKey, NonNullable<UsersQuery['sort_by']>> = {
   spent: 'total_spent',
   traffic: 'traffic',
   purchases: 'purchase_count',
+  appHours: 'rich_app_usage',
 };
 
 /** Как ключ сортируется, пока направление не выбрано: истечение и грейс — с ближайших, остальное — с больших и новых. */
@@ -121,6 +127,7 @@ const NATURAL_DIRECTION: Record<SortKey, SortDirection> = {
   spent: 'desc',
   traffic: 'desc',
   purchases: 'desc',
+  appHours: 'desc',
 };
 
 /** Привычное направление ключа — первым пунктом в меню. */
@@ -166,6 +173,20 @@ export function viewFilterValue(view: ViewKey, key: 'status' | 'sub'): string | 
   return VIEW_PRESETS[view][key];
 }
 
+/** Разбирает и нормализует диапазон; пустая граница допустима, а 0 — значение. */
+export function parseAppHoursRange(value: string) {
+  const values = value.split(':');
+  if (values.length !== 2) return null;
+  const [min, max] = values.map((value) => value.trim().replace(',', '.'));
+  const valid = (bound: string) =>
+    bound === '' || (/^\d{1,7}(?:\.\d{0,3})?$/.test(bound) && Number.isFinite(Number(bound)));
+  if (!valid(min) || !valid(max) || (!min && !max)) return null;
+  if (min !== '' && max !== '' && Number(min) > Number(max)) return null;
+  const from = min === '' ? undefined : Number(min);
+  const to = max === '' ? undefined : Number(max);
+  return { from, to, value: `${from ?? ''}:${to ?? ''}` };
+}
+
 function pick<T extends string>(value: string | null, allowed: readonly T[], fallback: T): T {
   return value !== null && (allowed as readonly string[]).includes(value) ? (value as T) : fallback;
 }
@@ -185,6 +206,7 @@ export function parseUsersListState(params: URLSearchParams): UsersListState {
     group: params.get('group') ?? '',
     campaign: params.get('campaign') ?? '',
     richApp: params.get('richApp') === 'yes' ? 'yes' : '',
+    richAppHours: parseAppHoursRange(params.get('richAppHours') ?? '')?.value ?? '',
     sort: pick(params.get('sort'), sortKeysForView(view), base.sort),
     dir: pick<'' | SortDirection>(params.get('dir'), SORT_DIRECTIONS, base.dir),
     view,
@@ -223,7 +245,8 @@ export function classifySearch(raw: string): Pick<UsersQuery, 'search' | 'email'
 /** Параметры ручки списка без `offset`/`limit` — их добавляет лента. */
 export function buildUsersQuery(state: UsersListState): UsersQuery {
   const query: UsersQuery = { ...classifySearch(state.q), sort_by: SORT_TO_API[state.sort] };
-  if (state.dir) query.sort_order = state.dir;
+  if (state.sort === 'appHours') query.sort_order = sortDirection(state);
+  else if (state.dir) query.sort_order = state.dir;
   if (state.status) query.status = state.status;
   if (state.sub === 'expiring') {
     query.subscription_status = 'active';
@@ -237,6 +260,9 @@ export function buildUsersQuery(state: UsersListState): UsersQuery {
   if (state.group) query.promo_group_id = Number(state.group);
   if (state.campaign) query.campaign_id = Number(state.campaign);
   if (state.richApp) query.rich_app = true;
+  const hours = parseAppHoursRange(state.richAppHours);
+  if (hours?.from !== undefined) query.rich_app_hours_min = hours.from;
+  if (hours?.to !== undefined) query.rich_app_hours_max = hours.to;
   // «Онлайн» — подключён к VPN сейчас: бот спрашивает панель, а не смотрит на кнопки в боте.
   if (state.view === 'online') query.online = true;
   if (state.view === 'grace') query.in_grace = true;
@@ -255,6 +281,7 @@ export function hasActiveFilters(state: UsersListState): boolean {
       state.group ||
       state.campaign ||
       state.richApp ||
+      state.richAppHours ||
       state.view !== 'all',
   );
 }

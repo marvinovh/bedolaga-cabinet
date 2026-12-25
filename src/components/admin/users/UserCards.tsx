@@ -8,6 +8,7 @@ import { ONLINE_TICK_MS, isUserOnline } from './online';
 import { RelativeTime } from './RelativeTime';
 import { TrafficBar } from './TrafficBar';
 import { UserAvatar } from './UserAvatar';
+import { UserAppUsage } from './UserAppUsage';
 import { UserStatusChip } from './UserStatusChip';
 import { extraTariffsCount, isMutedUser, subscriptionCaption } from './UsersTable';
 import { useMoney } from './useMoney';
@@ -76,6 +77,8 @@ export function UserCards({ users, className }: UserCardsProps) {
                 <TrafficBar usedGb={user.traffic_used_gb} limitGb={user.traffic_limit_gb} />
               </>
             )}
+
+            <UserAppUsage user={user} card />
 
             <div className="flex items-center justify-between gap-3">
               <RelativeTime value={user.last_activity} className="text-xs" />

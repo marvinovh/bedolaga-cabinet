@@ -506,6 +506,8 @@ export interface UsersListParams {
   offset?: number;
   limit?: number;
   search?: string;
+  rich_app_hours_max?: number;
+  rich_app_hours_min?: number;
   email?: string;
   status?: 'active' | 'blocked' | 'deleted';
   subscription_status?: string;

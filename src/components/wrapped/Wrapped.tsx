@@ -244,7 +244,10 @@ function slides(d: Summary) {
 }
 
 export function Wrapped() {
+  // Temporary preview: backend independently enforces the same administrator rule.
+  const isAdmin = useAuthStore((state) => state.isAdmin === true);
   const [open, setOpen] = useState(false);
+  if (!isAdmin) return null;
   return (
     <>
       <BentoCard

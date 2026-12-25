@@ -66,6 +66,17 @@ describe('Персональный сервер', () => {
     expect(individualServerPayload('Oslo', '500')).toEqual({ requested_location: 'Oslo', monthly_budget_rub: 500 });
   });
 
+  it('uses shared dialog centering exactly once and does not focus a text input on open', async () => {
+    calls.get.mockResolvedValue({ request: null }); setup();
+    fireEvent.click(await screen.findByRole('button', { name: /rv.pick.individual.title/ }));
+    const dialog = await screen.findByRole('dialog');
+    await waitFor(() => expect(dialog.style.transform).toContain('translateX(-50%)'));
+    expect(dialog.style.transform).toContain('translateY(-50%)');
+    expect(dialog.className).not.toContain('[translate:');
+    expect(dialog.className).not.toContain('translate-x-0');
+    expect(document.activeElement?.tagName).not.toBe('INPUT');
+  });
+
   it('renders nothing and does not retry when the feature returns 404', async () => {
     calls.get.mockRejectedValue({ response: { status: 404 } });
     const mounted = setup();

@@ -240,6 +240,8 @@ export default function AdminUsers() {
                   tariff: '',
                   group: '',
                   campaign: '',
+                  richApp: '',
+                  richAppHours: '',
                   view: 'all',
                 })
               }
@@ -251,8 +253,8 @@ export default function AdminUsers() {
         </div>
       ) : (
         <>
-          <UsersTable users={users} className="hidden md:block" />
-          <UserCards users={users} className="md:hidden" />
+          <UsersTable users={users} className="hidden xl:block" />
+          <UserCards users={users} className="xl:hidden" />
         </>
       )}
 

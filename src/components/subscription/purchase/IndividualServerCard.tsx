@@ -1,4 +1,4 @@
-import { type FormEvent, useEffect, useId, useState } from 'react';
+import { type FormEvent, useEffect, useId, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 
@@ -109,6 +109,7 @@ export function IndividualServerCard({
   const [location, setLocation] = useState('');
   const [budget, setBudget] = useState('');
   const [newRequest, setNewRequest] = useState(false);
+  const dialogTitle = useRef<HTMLHeadingElement>(null);
   const locationId = useId();
   const budgetId = useId();
   const create = useMutation({
@@ -240,9 +241,13 @@ export function IndividualServerCard({
       </DialogTrigger>
       <DialogContent
         showCloseButton={false}
-        className="w-[calc(100%_-_2rem)] max-w-md translate-x-0 translate-y-0 [translate:-50%_-50%]"
+        className="max-h-[85dvh] max-w-md"
+        onOpenAutoFocus={(event) => {
+          event.preventDefault();
+          dialogTitle.current?.focus();
+        }}
       >
-        <DialogTitle>{label('title')}</DialogTitle>
+        <DialogTitle ref={dialogTitle} tabIndex={-1}>{label('title')}</DialogTitle>
         <DialogDescription>{request && !newRequest && request.status !== 'cancelled' ? label('managerRequired') : label('formHint')}</DialogDescription>
         {query.isPending ? (
           <p role="status" className="text-sm text-dark-400">{t('common.loading')}</p>

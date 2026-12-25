@@ -6090,6 +6090,21 @@
       }
     },
     "users": {
+      "appUsage": {
+        "hours": "RICH VPN hours",
+        "heading": "RICH VPN usage",
+        "favorite": "Favorite location",
+        "any": "Any number of hours",
+        "minimum": "From, h",
+        "maximum": "To, h",
+        "atLeast": "At least {{value}} h",
+        "upTo": "Up to {{value}} h",
+        "range": "{{min}}–{{max}} h",
+        "invalid": "Enter nonnegative hours, with the minimum no greater than the maximum.",
+        "apply": "Apply",
+        "noData": "No data",
+        "value": "{{value}} h"
+      },
       "title": "Users",
       "subtitle": "Bot user management",
       "search": "ID, name, @username or email",
@@ -6774,6 +6789,10 @@
       "unlimited": "unlimited",
       "until": "until {{date}}",
       "sort": {
+        "appHours": {
+          "asc": "By hours: fewest first",
+          "desc": "By hours: most first"
+        },
         "label": "Sort",
         "expires": {
           "asc": "Expiring soonest",

@@ -5031,6 +5031,21 @@
       }
     },
     "users": {
+      "appUsage": {
+        "hours": "RICH VPN 使用时长",
+        "heading": "RICH VPN 使用情况",
+        "favorite": "常用位置",
+        "any": "任意时长",
+        "minimum": "最少（小时）",
+        "maximum": "最多（小时）",
+        "atLeast": "至少 {{value}} 小时",
+        "upTo": "最多 {{value}} 小时",
+        "range": "{{min}}–{{max}} 小时",
+        "invalid": "请输入非负时长，且最小值不能大于最大值。",
+        "apply": "应用",
+        "noData": "暂无数据",
+        "value": "{{value}} 小时"
+      },
       "title": "用户",
       "subtitle": "机器人用户管理",
       "search": "ID、姓名、@用户名或邮箱",
@@ -5702,6 +5717,10 @@
       "unlimited": "不限",
       "until": "至 {{date}}",
       "sort": {
+        "appHours": {
+          "asc": "按使用时长：从少到多",
+          "desc": "按使用时长：从多到少"
+        },
         "label": "排序",
         "expires": {
           "asc": "最早到期",
