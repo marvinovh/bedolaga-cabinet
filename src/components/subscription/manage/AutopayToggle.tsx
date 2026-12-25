@@ -80,4 +80,31 @@ export function AutopayToggle({
   );
 }
 
+export function SubscriptionAutopayPanel({ enabled, daysBefore, disabled, onChange }: {
+  enabled: boolean; daysBefore: number; disabled: boolean; onChange: (enabled: boolean) => void;
+}) {
+  const { t } = useTranslation();
+  return (
+    <div className="bento-card flex items-center justify-between gap-4 !p-5">
+      <div className="min-w-0">
+        <div className="text-lg font-bold leading-tight text-dark-100">
+          {t('subscription.autoRenewal')}
+        </div>
+        <div className="mt-1 text-[15px] leading-snug text-dark-300">
+          {t('subscription.daysBeforeExpiry', { count: daysBefore })}
+        </div>
+      </div>
+      <button
+        type="button"
+        onClick={() => onChange(!enabled)}
+        disabled={disabled}
+        role="switch"
+        aria-checked={enabled}
+        aria-label={t('subscription.autopay', 'Auto-payment')}
+        className="rv-tog disabled:opacity-60"
+      />
+    </div>
+  );
+}
+
 export default AutopayToggle;

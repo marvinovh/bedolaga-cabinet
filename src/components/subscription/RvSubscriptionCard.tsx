@@ -1,3 +1,4 @@
+import { individualServerApi } from '@/api/individualServer';
 import { isNativeCabinet, nativeAction } from '../../native/bridge';
 import { Link, useNavigate } from 'react-router';
 import { useTranslation } from 'react-i18next';
@@ -37,11 +38,17 @@ export function RvSubscriptionCard({
   sub,
   devicesUsed,
   price,
+  individualScope = false,
+  individualVerified = false,
+  individualReady = false,
 }: {
   sub: SubscriptionListItem;
   devicesUsed: number;
   /** Цена месяца тарифа, уже с валютой — для «Продлить за …». */
   price: string | null;
+  individualScope?: boolean;
+  individualVerified?: boolean;
+  individualReady?: boolean;
 }) {
   const { t } = useTranslation();
   const navigate = useNavigate();
@@ -56,10 +63,15 @@ export function RvSubscriptionCard({
     : 0;
 
   const autopay = useMutation({
-    mutationFn: (enabled: boolean) => subscriptionApi.updateAutopay(enabled, undefined, sub.id),
+    mutationFn: (enabled: boolean) => {
+      if (!individualScope) return subscriptionApi.updateAutopay(enabled, undefined, sub.id);
+      if (!individualVerified || (!individualReady && enabled)) throw new Error('Unverified individual subscription');
+      return individualServerApi.updateAutopay(sub.id, enabled);
+    },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['subscriptions-list'] });
       queryClient.invalidateQueries({ queryKey: ['subscription', sub.id] });
+      if (individualScope) void queryClient.invalidateQueries({ queryKey: ['individual-server-subscription'] });
     },
   });
   const pause = useMutation({
@@ -77,7 +89,9 @@ export function RvSubscriptionCard({
     ? 0
     : Math.min(100, (sub.traffic_used_gb / Math.max(1, sub.traffic_limit_gb)) * 100);
   const nativeConnect = useMutation({ mutationFn: () => nativeAction('connect', { subscriptionId: sub.id }) });
-  const canAutopay = !sub.is_trial && !sub.requires_tariff_selection;
+  const canAutopay = !sub.is_trial && !sub.requires_tariff_selection
+    && (!individualScope || (individualVerified && (individualReady || sub.autopay_enabled)));
+  const privatePath = '/subscriptions/' + sub.id + '?individualServer=1';
   const renewTo = sub.requires_tariff_selection
     ? `/subscription/purchase?subscriptionId=${sub.id}`
     : `/subscriptions/${sub.id}/renew`;
@@ -106,7 +120,13 @@ export function RvSubscriptionCard({
           ? { cls: 'badge-neutral', text: t('rv.subs.ended') }
           : { cls: 'badge-success', text: t('rv.subp.active') };
 
-  const cta = isNativeCabinet() && (st === 'ok' || st === 'warn') && !isPaused
+  const cta = individualScope
+    ? {
+        label: st === 'warn' || st === 'off' || st === 'limited' ? t('rv.renew') : t('rv.connectDevice'),
+        primary: false,
+        onClick: () => navigate((st === 'warn' || st === 'off' || st === 'limited') ? '/subscriptions/' + sub.id + '/renew?individualServer=1' : privatePath + '&action=connect'),
+      }
+    : isNativeCabinet() && (st === 'ok' || st === 'warn') && !isPaused
     ? { label: nativeSelected ? t('native.selected', 'Выбрана') : t('native.useSubscription', 'Использовать в RICH VPN'), onClick: () => nativeConnect.mutate() }
     :
     sub.is_trial && (st === 'warn' || st === 'off')
@@ -144,7 +164,7 @@ export function RvSubscriptionCard({
                     onClick: () => navigate(`/connection?sub=${sub.id}`),
                   };
 
-  const detailPath = isNativeCabinet() ? `/subscriptions/${sub.id}/devices` : `/subscriptions/${sub.id}`;
+  const detailPath = individualScope ? privatePath : isNativeCabinet() ? `/subscriptions/${sub.id}/devices` : `/subscriptions/${sub.id}`;
 
   const autopayText = sub.is_daily
     ? t('rv.subs.dailyCharge')
@@ -175,7 +195,7 @@ export function RvSubscriptionCard({
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <h3 className="rv-d break-words text-[34px] text-dark-100">
-            {sub.tariff_name || t('subscription.defaultName', 'Подписка')}
+            {individualScope ? t('rv.pick.individual.title') : sub.tariff_name || t('subscription.defaultName', 'Подписка')}
           </h3>
           <p className="mt-1 text-[15px] text-dark-300 first-letter:uppercase">{plan}</p>
         </div>
@@ -251,7 +271,7 @@ export function RvSubscriptionCard({
         ) : (
           <span
             role="switch"
-            aria-checked={sub.is_daily ? !sub.is_daily_paused : false}
+            aria-checked={individualScope ? sub.autopay_enabled : sub.is_daily ? !sub.is_daily_paused : false}
             aria-disabled="true"
             className="rv-tog !h-7 !w-12 shrink-0 opacity-70 after:!h-[18px] after:!w-[18px] aria-checked:after:!translate-x-5"
           />

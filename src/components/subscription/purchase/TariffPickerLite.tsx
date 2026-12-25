@@ -7,6 +7,7 @@ import { usePromoDiscount } from '../../../hooks/usePromoDiscount';
 import type { Tariff } from '../../../types';
 import { dailyPriceQuote } from './dailyPrice';
 import { tariffAction } from './tariffAction';
+import { IndividualServerCard, isPublicTariffOption, useIndividualServerRequest } from './IndividualServerCard';
 import type { TariffPickerGridProps } from './TariffPickerGrid';
 
 /**
@@ -27,6 +28,7 @@ export function TariffPickerLite({
   isTariffsMode,
   isMultiTariff,
   subscriptionId,
+  switchSelection = false,
   onSelectTariff,
   onSwitchTariff,
   onChooseCopy = onSelectTariff,
@@ -34,6 +36,8 @@ export function TariffPickerLite({
   const { t } = useTranslation();
   const { formatAmount, currencySymbol } = useCurrency();
   const { applyPromoDiscount } = usePromoDiscount();
+  const { query: individualServer, availability } = useIndividualServerRequest(!switchSelection);
+  const privateTariffId = individualServer.data?.request?.tariff_id;
 
   const formatPrice = (kopeks: number) =>
     kopeks === 0
@@ -70,7 +74,7 @@ export function TariffPickerLite({
 
   return (
     <div className="divide-y divide-dark-700/40">
-      {tariffs.map((tariff) => {
+      {tariffs.filter((tariff) => isPublicTariffOption(tariff, privateTariffId)).map((tariff) => {
         const action = tariffAction({
           tariff,
           subscription,
@@ -147,6 +151,18 @@ export function TariffPickerLite({
           </button>
         );
       })}
+      {!switchSelection && availability === 'enabled' && (
+        <section>
+          <p className="rv-kicker pt-5">{t('rv.pick.special')}</p>
+          <IndividualServerCard
+            lite
+            tariffs={purchaseOptions && 'tariffs' in purchaseOptions
+                  ? purchaseOptions.individual_server_tariffs ?? []
+                  : []}
+            onCheckout={onSelectTariff}
+          />
+        </section>
+      )}
     </div>
   );
 }

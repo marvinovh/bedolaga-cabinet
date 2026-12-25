@@ -23,6 +23,7 @@ import {
   verticalListSortingStrategy,
 } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
+import { IndividualServerRequests } from '@/components/admin/IndividualServerRequests';
 import { Skeleton, SkeletonGroup } from '@/components/ui/skeleton';
 import { BackIcon, GripIcon, PlusIcon, SaveIcon } from '@/components/icons';
 
@@ -273,6 +274,8 @@ export default function AdminTariffs() {
           </button>
         </div>
       </div>
+
+      <IndividualServerRequests />
 
       <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,360px)_minmax(0,1fr)]">
         <div>

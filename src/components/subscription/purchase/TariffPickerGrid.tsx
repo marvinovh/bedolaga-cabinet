@@ -14,6 +14,7 @@ import { RvCheckIcon } from '@/components/rv';
 import { cn } from '@/lib/utils';
 import type { Tariff, Subscription, PurchaseOptions } from '../../../types';
 import { tariffAction } from './tariffAction';
+import { IndividualServerCard, isPublicTariffOption, useIndividualServerRequest } from './IndividualServerCard';
 
 // ──────────────────────────────────────────────────────────────────
 // TariffPickerGrid
@@ -88,13 +89,16 @@ export function TariffPickerGrid({
       ? subsList?.subscriptions?.find((sub) => sub.tariff_id === tariff.id)?.id
       : undefined;
 
+  const { query: individualServer, availability } = useIndividualServerRequest(!switchSelection);
+  const privateTariffId = individualServer.data?.request?.tariff_id;
   const visible = useMemo(
     () =>
       tariffs.filter((tariff) => {
+        if (!isPublicTariffOption(tariff, privateTariffId)) return false;
         if (subscription?.is_trial && tariff.name.toLowerCase().includes('trial')) return false;
         return true;
       }),
-    [tariffs, isMultiTariff, subscription?.is_trial],
+    [tariffs, privateTariffId, subscription?.is_trial],
   );
   const daily = visible.filter((tariff) => dailyPriceQuote(tariff, applyPromoDiscount));
   const periodicAll = visible.filter((tariff) => !dailyPriceQuote(tariff, applyPromoDiscount));
@@ -385,14 +389,25 @@ export function TariffPickerGrid({
         {ordered.map((tariff) => renderCard(tariff))}
       </div>
 
-      {(lifetime.length > 0 || daily.length > 0) && (
+      {(lifetime.length > 0 || daily.length > 0 || (!switchSelection && availability === 'enabled')) && (
         <>
           <p className="rv-kicker mt-6">{t('rv.pick.special')}</p>
           <div
             className="mt-6 grid grid-cols-1 gap-x-3 gap-y-6 lg:grid-cols-3 lg:gap-x-5 lg:gap-y-8"
-            role="radiogroup"
           >
-            {[...lifetime, ...daily].map((tariff) => renderCard(tariff))}
+            {(lifetime.length > 0 || daily.length > 0) && (
+              <div className="contents" role="radiogroup" aria-label={t('rv.pick.special')}>
+                {[...lifetime, ...daily].map((tariff) => renderCard(tariff))}
+              </div>
+            )}
+            {!switchSelection && availability === 'enabled' && (
+              <IndividualServerCard
+                tariffs={purchaseOptions && 'tariffs' in purchaseOptions
+                  ? purchaseOptions.individual_server_tariffs ?? []
+                  : []}
+                onCheckout={onSelectTariff}
+              />
+            )}
           </div>
         </>
       )}

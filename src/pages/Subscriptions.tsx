@@ -1,3 +1,4 @@
+import { IndividualServerSubscriptionCard, useOwnedIndividualSubscription } from '@/components/subscription/manage/IndividualServerSubscription';
 import { isNativeCabinet } from '../native/bridge';
 import { getLocalizedApiErrorMessage } from '../utils/api-error-display';
 import { useState } from 'react';
@@ -71,6 +72,7 @@ export default function Subscriptions() {
     refetchOnMount: 'always',
   });
 
+  const owned = useOwnedIndividualSubscription();
   const subscriptions = (data?.subscriptions ?? []).filter((sub) => !isNativeCabinet() ||
     (sub.status !== 'expired' && (!sub.end_date || new Date(sub.end_date).getTime() > Date.now())));
   const isMultiTariff = data?.multi_tariff_enabled ?? false;
@@ -95,6 +97,7 @@ export default function Subscriptions() {
       queryKey: ['devices', sub.id],
       queryFn: () => subscriptionApi.getDevices(sub.id),
       staleTime: 60_000,
+      enabled: !owned.pending && !(owned.tariffId != null && sub.tariff_id === owned.tariffId),
     })),
   });
   const devicesOf = (id: number) =>
@@ -147,9 +150,14 @@ export default function Subscriptions() {
     },
   });
 
-  // Single-tariff mode with one subscription: skip list, go directly to detail
-  if (!isNativeCabinet() && data && !isMultiTariff && subscriptions.length === 1) {
-    return <Navigate to={`/subscriptions/${subscriptions[0].id}`} replace />;
+  // Single ordinary plan keeps its existing shortcut. A sole private plan
+  // stays in the list so Back has somewhere to go.
+  const only = subscriptions.length === 1 ? subscriptions[0] : null;
+  if (!isNativeCabinet() && data && !isMultiTariff && only) {
+    if (owned.pending) return <Skeleton variant="card" className="h-36" />;
+    if (owned.tariffId == null || only.tariff_id !== owned.tariffId) {
+      return <Navigate to={'/subscriptions/' + only.id} replace />;
+    }
   }
 
   return (
@@ -224,6 +232,9 @@ export default function Subscriptions() {
         </button>
       )}
 
+      {!isLoading && !owned.pending && owned.subscription
+        && !subscriptions.some((sub) => sub.id === owned.subscription?.id) && <IndividualServerSubscriptionCard />}
+
       {/* Loading */}
       {isLoading && (
         <SkeletonGroup className="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -257,14 +268,19 @@ export default function Subscriptions() {
       )}
 
       {/* Подписки: сначала требующие внимания */}
-      {subscriptions.length > 0 && (
+      {!owned.pending && subscriptions.length > 0 && (
         <div className="grid grid-cols-1 gap-3 lg:grid-cols-2 lg:gap-5">
           {sorted.map((sub) => (
             <RvSubscriptionCard
               key={sub.id}
               sub={sub}
               devicesUsed={devicesOf(sub.id)}
-              price={monthPrice(sub.tariff_id)}
+              price={owned.subscription?.id === sub.id
+                ? formatAmount(owned.subscription.price_kopeks / 100, owned.subscription.price_kopeks % 100 ? 2 : 0) + '\u00A0' + currencySymbol
+                : monthPrice(sub.tariff_id)}
+              individualScope={owned.tariffId != null && sub.tariff_id === owned.tariffId}
+              individualVerified={owned.subscription?.id === sub.id}
+              individualReady={owned.subscription?.id === sub.id && !!owned.subscription.subscription_url}
             />
           ))}
           {!isNativeCabinet() && !hasLegacy && hasActivePaid && (

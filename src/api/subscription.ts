@@ -21,6 +21,8 @@ export interface TariffDeviceQuote {
   total_kopeks: number;
   next_daily_charge_kopeks?: number | null;
   recurrent_checkout_pending?: boolean;
+  first_period_prepaid?: boolean;
+  renewal_period_price_kopeks?: number;
   balance_kopeks: number;
   missing_kopeks: number;
 }
@@ -42,6 +44,14 @@ import type {
 } from '../types';
 
 /** Helper: build query params with optional subscription_id */
+export interface DeviceApprovalRequest {
+  id: string;
+  display_name: string;
+  platform: string;
+  created_at: string;
+  expires_at: string;
+}
+
 const withSubId = (subscriptionId?: number, extra?: Record<string, unknown>) => ({
   params: {
     ...(subscriptionId != null && { subscription_id: subscriptionId }),
@@ -450,7 +460,13 @@ export const subscriptionApi = {
       device_model: string;
       created_at: string | null;
       local_name?: string | null;
+      block_id?: string | null;
     }>;
+    blocking_available?: boolean;
+    approval_available?: boolean;
+    approval_enabled?: boolean;
+    pending_device_requests?: DeviceApprovalRequest[];
+    blocked_devices?: Array<{ id: string; display_name: string; platform: string }>;
     total: number;
     device_limit: number;
   }> => {
@@ -480,6 +496,33 @@ export const subscriptionApi = {
       withSubId(subscriptionId),
     );
     return response.data;
+  },
+
+  setDeviceApproval: async (subscriptionId: number, enabled: boolean): Promise<void> => {
+    await apiClient.put('/cabinet/subscription/devices/approval', { enabled }, withSubId(subscriptionId));
+  },
+
+  decideDeviceApproval: async (
+    subscriptionId: number,
+    requestId: string,
+    decision: 'approve' | 'reject',
+  ): Promise<void> => {
+    await apiClient.post(
+      '/cabinet/subscription/devices/approval/requests/' + encodeURIComponent(requestId),
+      { decision },
+      withSubId(subscriptionId),
+    );
+  },
+
+  blockDevice: async (hwid: string, subscriptionId?: number): Promise<void> => {
+    await apiClient.post('/cabinet/subscription/devices/blocks', { hwid }, withSubId(subscriptionId));
+  },
+
+  unblockDevice: async (blockId: string, subscriptionId?: number): Promise<void> => {
+    await apiClient.delete(
+      '/cabinet/subscription/devices/blocks/' + encodeURIComponent(blockId),
+      withSubId(subscriptionId),
+    );
   },
 
   deleteDevice: async (
@@ -790,6 +833,8 @@ export const subscriptionApi = {
   ): Promise<{
     success: boolean;
     already_processed?: boolean;
+    provisioning?: boolean;
+    first_period_prepaid?: boolean;
     subscription_id?: number | null;
     charged_amount?: number;
     message?: string;

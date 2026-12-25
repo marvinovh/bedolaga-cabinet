@@ -24,7 +24,10 @@ export interface ActionOptions<T> {
   /** Что перечитать после успеха: карточка, устройства, сверка с панелью. */
   after?: () => Promise<unknown> | unknown;
   /** Успех с оговоркой (сервер применил, но предупредил) — отдельным предупреждением. */
+  error?: (result: T) => string | null;
   warning?: (result: T) => string | null;
+  /** Still pending: refresh state, but keep the caller on the current view. */
+  pending?: (result: T) => string | null;
 }
 
 /**
@@ -48,6 +51,14 @@ export function useAdminAction() {
       try {
         const result = await task();
         assertAccepted(result);
+        const safeError = options.error?.(result);
+        if (safeError) { notify.error(safeError); return false; }
+        const pending = options.pending?.(result);
+        if (pending) {
+          notify.warning(pending);
+          await options.after?.();
+          return false;
+        }
         const message =
           typeof options.success === 'function' ? options.success(result) : options.success;
         if (message) notify.success(message);

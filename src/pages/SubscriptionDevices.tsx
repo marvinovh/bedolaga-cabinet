@@ -1,3 +1,4 @@
+import { ScopedSubscriptionView } from '@/components/subscription/manage/ScopedSubscriptionView';
 import { Link, useParams } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
@@ -13,7 +14,7 @@ import { PageSkeleton, Skeleton } from '@/components/ui/skeleton';
 /** «Мои устройства» — отдельный экран (макет «13 · Мои устройства»). */
 export default function SubscriptionDevices() {
   const { lite } = useLiteMode();
-  return lite ? <SubscriptionLite devicesOnly /> : <RichSubscriptionDevices />;
+  return <ScopedSubscriptionView>{lite ? <SubscriptionLite devicesOnly /> : <RichSubscriptionDevices />}</ScopedSubscriptionView>;
 }
 
 function RichSubscriptionDevices() {

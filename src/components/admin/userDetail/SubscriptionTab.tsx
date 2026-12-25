@@ -1,4 +1,6 @@
 import { PayHotRecurringPanel } from '@/components/subscription/manage/PayHotRecurringPanel';
+import { isPersonalAdminSubscription } from '@/components/admin/personalSubscriptionTermination';
+import { canDeletePersonalAdminSubscription } from '@/components/admin/personalSubscriptionDeletion';
 import { CisPayRecurringPanel } from '@/components/subscription/manage/CisPayRecurringPanel';
 import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router';
@@ -225,7 +227,11 @@ export function SubscriptionTab(props: SubscriptionTabProps) {
       {showDetail && selectedSub && can.manage && (
         <DangerZone
           busy={busy}
-          canCancel={selectedSub.is_active}
+          canCancel={isPersonalAdminSubscription(selectedSub)
+            ? selectedSub.can_terminate_subscription === true && (selectedSub.individual_server_request_id ?? 0) > 0 && selectedSub.subscription_termination_status !== 'cancelled'
+            : selectedSub.is_active}
+          personal={isPersonalAdminSubscription(selectedSub)}
+          canDelete={!isPersonalAdminSubscription(selectedSub) || canDeletePersonalAdminSubscription(selectedSub)}
           onCancel={actions.cancelSubscription}
           onDelete={async () => {
             const deleted = await actions.deleteSubscription();

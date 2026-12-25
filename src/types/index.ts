@@ -322,6 +322,9 @@ export interface Tariff {
   periods: TariffPeriod[];
   is_current: boolean;
   is_available: boolean;
+  /** Owner-only individual-server offer, not a public catalogue tariff. */
+  is_individual_server?: boolean;
+  first_period_prepaid?: boolean;
   // Custom days options
   custom_days_enabled?: boolean;
   price_per_day_kopeks?: number;
@@ -365,6 +368,7 @@ export interface Tariff {
 export interface TariffsPurchaseOptions {
   sales_mode: 'tariffs';
   tariffs: Tariff[];
+  individual_server_tariffs?: Tariff[];
   current_tariff_id: number | null;
   balance_kopeks: number;
   balance_label: string;

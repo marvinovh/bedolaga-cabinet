@@ -11,6 +11,10 @@ export interface TrafficPurchaseInfo {
 
 export interface UserSubscriptionInfo {
   id: number;
+  individual_server_request_id?: number | null;
+  subscription_termination_status?: 'pending' | 'cancelled' | null;
+  can_terminate_subscription?: boolean;
+  can_delete_subscription?: boolean;
   /** Panel identity of this subscription; older backends may omit it. */
   remnawave_id?: number | null;
   status: string;
@@ -97,6 +101,9 @@ export interface UserListItem {
   restriction_topup: boolean;
   restriction_subscription: boolean;
   subscriptions?: UserListItemSubscription[];
+  /** Суммарная длительность VPN-сессий в RICH VPN App; null — статистики нет. */
+  rich_app_usage_seconds?: number | null;
+  rich_app_favorite_location?: string | null;
 }
 
 export interface UsersListResponse {
@@ -531,7 +538,8 @@ export interface UsersListParams {
     | 'total_spent'
     | 'purchase_count'
     | 'subscription_end_date'
-    | 'grace_until';
+    | 'grace_until'
+    | 'rich_app_usage';
   /** Не задано — привычное направление ключа (истечение и грейс с ближайших, остальное с больших). */
   sort_order?: 'asc' | 'desc';
 }

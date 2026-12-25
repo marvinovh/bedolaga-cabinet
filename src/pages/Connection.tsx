@@ -1,6 +1,7 @@
 import { useSubscriptionMirror } from '@/hooks/useSubscriptionMirror';
 import { MirrorSelector } from '@/components/connection/MirrorSelector';
 import { mirrorAppConfig } from '@/utils/subscriptionMirrors';
+import { ScopedSubscriptionView } from '@/components/subscription/manage/ScopedSubscriptionView';
 import { useEffect, useCallback, useMemo, useRef } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
@@ -20,6 +21,10 @@ import InstallationGuide from '../components/connection/InstallationGuide';
 import { Skeleton, SkeletonGroup } from '@/components/ui/skeleton';
 
 export default function Connection() {
+  return <ScopedSubscriptionView connect><OrdinaryConnection /></ScopedSubscriptionView>;
+}
+
+function OrdinaryConnection() {
   const { t, i18n } = useTranslation();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();

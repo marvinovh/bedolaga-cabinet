@@ -1,4 +1,7 @@
 import { renewalOperationId } from '@/utils/renewalOperation';
+import { balanceApi } from '@/api/balance';
+import { individualServerApi, type IndividualServerSubscription } from '@/api/individualServer';
+import { ScopedSubscriptionView } from '@/components/subscription/manage/ScopedSubscriptionView';
 import { getLocalizedApiErrorMessage } from '../utils/api-error-display';
 import { isUncertainPurchaseOutcome } from '@/utils/api-error';
 import { useEffect, useRef, useState } from 'react';
@@ -20,8 +23,15 @@ import { DailyPausePanel } from '../components/subscription/manage/DailyPausePan
 import { canOpenTariffSwitch, needsTariff, tariffSelectionPath } from '../utils/legacySubscription';
 
 export default function RenewSubscription() {
+  return <ScopedSubscriptionView privateRenewal={(subscription) => <OrdinaryRenewSubscription privateSubscription={subscription} />}><OrdinaryRenewSubscription /></ScopedSubscriptionView>;
+}
+
+function OrdinaryRenewSubscription({ privateSubscription }: { privateSubscription?: IndividualServerSubscription }) {
   const { subscriptionId } = useParams<{ subscriptionId: string }>();
-  const subId = subscriptionId ? Number(subscriptionId) : undefined;
+  const subId = privateSubscription?.id ?? (subscriptionId ? Number(subscriptionId) : undefined);
+  const ownPrivate = Boolean(privateSubscription);
+  const detailPath = '/subscriptions/' + subId + (ownPrivate ? '?individualServer=1' : '');
+  const renewalPath = '/subscriptions/' + subId + '/renew' + (ownPrivate ? '?individualServer=1' : '');
 
   const { t } = useTranslation();
   const navigate = useNavigate();
@@ -38,54 +48,77 @@ export default function RenewSubscription() {
   const { data: subscriptionResponse, isLoading: isSubscriptionLoading } = useQuery({
     queryKey: ['subscription', subId],
     queryFn: () => subscriptionApi.getSubscription(subId),
-    enabled: !!subId,
+    enabled: !ownPrivate && !!subId,
     staleTime: 30_000,
   });
   const subscription = subscriptionResponse?.subscription ?? null;
 
   // Load renewal options
-  const { data: options, isLoading } = useQuery({
-    queryKey: ['renewal-options', subId],
-    queryFn: () => subscriptionApi.getRenewalOptions(subId),
-    enabled: !!subId && !!subscription && !(subscription.is_daily && !subscription.is_trial),
+  const { data: rawOptions, isLoading } = useQuery({
+    queryKey: [ownPrivate ? 'individual-server-renewal-options' : 'renewal-options', subId],
+    queryFn: () => privateSubscription ? individualServerApi.getRenewalOptions(privateSubscription.id) : subscriptionApi.getRenewalOptions(subId),
+    enabled: !!subId && (privateSubscription ? !!privateSubscription.subscription_url : !!subscription && !(subscription.is_daily && !subscription.is_trial)),
     staleTime: 0,
     refetchOnMount: 'always',
   });
 
+  const options = privateSubscription
+    ? rawOptions?.filter((item) => item.period_days === privateSubscription.period_days)
+    : rawOptions;
   // Отмеченный оператором вариант выбираем сразу, как только приехал список.
   // Без отметки выбор остаётся за человеком: сами выгоду не выдумываем.
   useEffect(() => {
     if (selectedPeriod !== null) return;
-    const best = pickBestValue(options);
+    const best = ownPrivate ? options?.[0] : pickBestValue(options);
     if (best) setSelectedPeriod(best.period_days);
-  }, [options, selectedPeriod]);
+  }, [options, selectedPeriod, ownPrivate]);
 
   // Load balance
   const { data: purchaseOptions } = useQuery({
     queryKey: ['purchase-options', subId],
     queryFn: () => subscriptionApi.getPurchaseOptions(subId),
+    enabled: !ownPrivate,
     staleTime: 0,
   });
-  const balanceKopeks = purchaseOptions?.balance_kopeks ?? 0;
+  const wallet = useQuery({ queryKey: ['private-renewal-wallet', subId], queryFn: balanceApi.getBalance,
+    enabled: ownPrivate, staleTime: 0, refetchOnMount: 'always' });
+  const balanceKopeks = (ownPrivate ? wallet.data?.balance_kopeks : purchaseOptions?.balance_kopeks) ?? 0;
+  const selectedPrice = options?.find((item) => item.period_days === selectedPeriod)?.price_kopeks;
+  const localShortfall = ownPrivate && wallet.isSuccess && selectedPrice != null
+    ? Math.max(0, selectedPrice - balanceKopeks) : 0;
 
   const renewalAttempt = useRef<{ signature: string; id: string; endDate: string } | null>(null);
   const renewMutation = useMutation({
     retry: false,
     mutationFn: (periodDays: number) => {
-      if (!subId || !subscription?.end_date) throw new Error(t('common.error'));
-      const endDate = subscription.end_date;
+      const endDate = privateSubscription?.end_date ?? subscription?.end_date;
+      if (!subId || !endDate) throw new Error(t('common.error'));
+      if (privateSubscription && (periodDays !== privateSubscription.period_days || !wallet.isSuccess || localShortfall > 0)) throw new Error(t('common.error'));
       const signature = JSON.stringify([subId, periodDays, endDate]);
       if (renewalAttempt.current?.signature !== signature) {
-        renewalAttempt.current = { signature, id: renewalOperationId(subId, periodDays, endDate), endDate };
+        renewalAttempt.current = {
+          signature,
+          id: renewalOperationId(subId, periodDays, endDate),
+          endDate,
+        };
       }
-      return subscriptionApi.renewSubscription(periodDays, subId, renewalAttempt.current.id, endDate);
+      if (privateSubscription) return individualServerApi.renewSubscription(
+        privateSubscription.id, renewalAttempt.current.id, renewalAttempt.current.endDate, periodDays,
+      );
+      return subscriptionApi.renewSubscription(
+        periodDays,
+        subId,
+        renewalAttempt.current.id,
+        renewalAttempt.current.endDate,
+      );
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['subscription', subId] });
       queryClient.invalidateQueries({ queryKey: ['subscriptions-list'] });
       queryClient.invalidateQueries({ queryKey: ['renewal-options', subId] });
       queryClient.invalidateQueries({ queryKey: ['balance'] });
-      navigate(`/subscriptions/${subId}`, { replace: true });
+      void queryClient.invalidateQueries({ queryKey: ['individual-server-subscription'] });
+      navigate(detailPath, { replace: true });
     },
     onError: (err: unknown) => {
       if (isUncertainPurchaseOutcome(err)) {
@@ -94,6 +127,7 @@ export default function RenewSubscription() {
       }
       if ((err as { response?: { status?: number } }).response?.status === 409) {
         renewalAttempt.current = null;
+        if (ownPrivate) void queryClient.invalidateQueries({ queryKey: ['individual-server-subscription'] });
         queryClient.invalidateQueries({ queryKey: ['subscription', subId] });
         queryClient.invalidateQueries({ queryKey: ['renewal-options', subId] });
       }
@@ -103,7 +137,14 @@ export default function RenewSubscription() {
           : null;
 
       if (detail && typeof detail === 'object' && 'code' in (detail as Record<string, unknown>)) {
-        const typed = detail as { code: string; missing_amount?: number };
+        const typed = detail as { code: string; missing_amount?: number; missing_kopeks?: number };
+        if (ownPrivate && (typed.code === 'insufficient_balance' || typed.code === 'insufficient_funds')) {
+          const missing = typed.missing_kopeks ?? typed.missing_amount;
+          setError(typeof missing === 'number' && Number.isSafeInteger(missing) && missing > 0
+            ? 'insufficient:' + missing : t('balance.insufficientFunds'));
+          void wallet.refetch();
+          return;
+        }
         if (typed.code === 'insufficient_funds' && typed.missing_amount) {
           setError(`insufficient:${typed.missing_amount}`);
           return;
@@ -125,11 +166,11 @@ export default function RenewSubscription() {
 
   // Старая подписка (куплена в классике, тарифа нет): продлевать нечего, бот
   // отдаёт пустой список — уводим на витрину тарифов с этой подпиской.
-  if (needsTariff(subscription)) {
+  if (!ownPrivate && needsTariff(subscription)) {
     return <Navigate to={tariffSelectionPath(subId)} replace />;
   }
 
-  if (isLoading || isSubscriptionLoading) {
+  if (isLoading || (!ownPrivate && isSubscriptionLoading) || (ownPrivate && wallet.isLoading)) {
     return (
       <PageSkeleton leading={1} titleWidth="w-56" className="space-y-5">
         <Skeleton variant="card" className="h-16" />
@@ -141,20 +182,20 @@ export default function RenewSubscription() {
   }
 
   const insufficientMatch = error?.match(/^insufficient:(\d+)$/);
-  const missingAmount = insufficientMatch ? Number(insufficientMatch[1]) : null;
+  const missingAmount = insufficientMatch ? Number(insufficientMatch[1]) : localShortfall || null;
 
   return (
     <div className="space-y-5">
       {/* Title */}
       <div className="flex items-center gap-3">
-        <WebBackButton to={`/subscriptions/${subId}`} />
+        <WebBackButton to={detailPath} />
         <div>
           <h1 className="text-2xl font-bold" style={{ color: g.text }}>
             {t('subscription.extend', 'Продлить подписку')}
           </h1>
-          {subscription?.tariff_name && (
+          {(ownPrivate || subscription?.tariff_name) && (
             <p className="mt-1 text-sm" style={{ color: g.textSecondary }}>
-              {subscription.tariff_name}
+              {ownPrivate ? t('rv.pick.individual.title') : subscription?.tariff_name}
             </p>
           )}
         </div>
@@ -296,7 +337,7 @@ export default function RenewSubscription() {
       )}
 
       {/* Insufficient balance prompt */}
-      {missingAmount && <InsufficientBalancePrompt missingAmountKopeks={missingAmount} compact />}
+      {missingAmount && <InsufficientBalancePrompt missingAmountKopeks={missingAmount} returnTo={ownPrivate ? renewalPath : undefined} compact />}
 
       {/* Error */}
       {error && !missingAmount && (
@@ -309,7 +350,7 @@ export default function RenewSubscription() {
       {!(subscription?.is_daily && !subscription.is_trial) && selectedPeriod && (
         <button
           onClick={() => handleRenew(selectedPeriod)}
-          disabled={renewMutation.isPending}
+          disabled={renewMutation.isPending || (ownPrivate && (!wallet.isSuccess || !!missingAmount || !selectedPrice))}
           className="w-full rounded-2xl bg-accent-500 py-3.5 text-base font-semibold text-on-accent transition-colors hover:bg-accent-600 disabled:opacity-50"
         >
           {renewMutation.isPending

@@ -27,6 +27,9 @@ const api = vi.hoisted(() => ({
   }),
 }));
 vi.mock('@/api/subscription', () => ({ subscriptionApi: api }));
+const privateApi = vi.hoisted(() => ({ getSubscription: vi.fn() }));
+vi.mock('@/api/individualServer', () => ({ individualServerApi: privateApi }));
+
 beforeEach(() => {
   window.matchMedia = vi
     .fn()
@@ -64,7 +67,7 @@ function CheckoutLocation() {
   return <output data-testid="checkout-location">{location.pathname + location.search}</output>;
 }
 
-function show(supported = true, daily = false, deviceLimit = 1, payhot = false) {
+function show(supported = true, daily = false, deviceLimit = 1, payhot = false, privateOffer = false, firstPeriodPrepaid = false) {
   const tariff = {
     id: 7,
     name: 'Test',
@@ -72,6 +75,8 @@ function show(supported = true, daily = false, deviceLimit = 1, payhot = false) 
     daily_price_kopeks: daily ? 100 : 0,
     device_limit: deviceLimit,
     purchase_device_selection_supported: supported,
+    is_individual_server: privateOffer,
+    first_period_prepaid: firstPeriodPrepaid,
     servers: [],
     traffic_limit_gb: 100,
     periods: [{ days: 30, label: '30 days', price_kopeks: 30000 }],
@@ -81,7 +86,9 @@ function show(supported = true, daily = false, deviceLimit = 1, payhot = false) 
       client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
     >
       <PlatformProvider>
-        <MemoryRouter>
+        <MemoryRouter initialEntries={privateOffer
+          ? ['/subscription/purchase?devices=9&useCustomDays=true&customDays=99&useCustomTraffic=true&customTrafficGb=99']
+          : ['/']}>
           <CheckoutLocation />
           <TariffPurchaseForm
             tariff={tariff}
@@ -91,6 +98,9 @@ function show(supported = true, daily = false, deviceLimit = 1, payhot = false) 
             sbpPurchaseEnabled
             payhotPurchaseEnabled={payhot}
             payhotMethods={['card']}
+            lavaPurchaseEnabled={privateOffer}
+            casheraPurchaseEnabled={privateOffer}
+            cispayPurchaseEnabled={privateOffer}
           />
         </MemoryRouter>
       </PlatformProvider>
@@ -330,4 +340,73 @@ it('keeps the order screen when saving the order failed', async () => {
   await waitFor(() => expect(api.purchaseTariff).toHaveBeenCalledOnce());
   await waitFor(() => expect((button as HTMLButtonElement).disabled).toBe(false));
   expect(screen.getByTestId('checkout-location').textContent).toBe('/');
+});
+
+it('confirms an individual server only against a fixed monthly wallet quote, never a recurring/cart path', async () => {
+  api.purchaseTariff.mockRejectedValue({
+    response: { status: 402, data: { detail: { cart_saved: true, missing_amount: 90000 } } },
+  });
+  show(false, false, 1, false, true);
+  const buy = screen.getByRole('button', { name: 'rv.pay.payBtn' });
+  await waitFor(() => expect((buy as HTMLButtonElement).disabled).toBe(false));
+  expect(api.previewTariffPurchase.mock.lastCall?.[0]).toMatchObject({
+    tariff_id: 7, period_days: 30, selected_device_limit: 1,
+  });
+  expect(api.previewTariffPurchase.mock.lastCall?.[0].traffic_gb).toBeUndefined();
+  expect(screen.queryByRole('combobox')).toBeNull();
+  expect(screen.queryByRole('button', { name: 'subscription.sbpRecurring.purchaseButton' })).toBeNull();
+  expect(api.previewRecurrentPurchase).not.toHaveBeenCalled();
+  fireEvent.click(buy);
+  await waitFor(() => expect(api.purchaseTariff).toHaveBeenCalledOnce());
+  expect(api.purchaseTariff.mock.lastCall).toEqual([
+    7, 30, undefined, undefined, expect.any(String), { selected_device_limit: 1, quote_id: 'quote-1' },
+  ]);
+  await waitFor(() => expect((buy as HTMLButtonElement).disabled).toBe(false));
+  expect(screen.getByTestId('checkout-location').textContent).toContain('/subscription/purchase');
+});
+
+it('keeps a paid private server in provisioning receipt and refreshes without purchasing again', async () => {
+  api.purchaseTariff.mockResolvedValue({
+    success: true, provisioning: true, subscription_id: 81,
+    subscription: { id: 81, status: 'provisioning', subscription_url: null },
+  });
+  privateApi.getSubscription.mockResolvedValue({
+    id: 81, tariff_id: 7, status: 'provisioning', subscription_url: null,
+  });
+  show(false, false, 1, false, true);
+  const buy = screen.getByRole('button', { name: 'rv.pay.payBtn' });
+  await waitFor(() => expect((buy as HTMLButtonElement).disabled).toBe(false));
+  fireEvent.click(buy);
+  await screen.findByText('rv.pick.individual.paidPreparing');
+  expect(screen.queryByRole('button', { name: 'rv.pay.payBtn' })).toBe(null);
+  expect(screen.queryByText('rv.pick.individual.paidReady')).toBe(null);
+  const check = await screen.findByRole('button', { name: 'rv.pick.individual.checkStatus' });
+  privateApi.getSubscription.mockResolvedValue({
+    id: 81, tariff_id: 7, status: 'active', subscription_url: 'https://example.test/own-link',
+  });
+  fireEvent.click(check);
+  await screen.findByText('rv.pick.individual.paidReady');
+  expect(api.purchaseTariff).toHaveBeenCalledOnce();
+});
+
+it('activates a prepaid individual period only against a confirmed zero quote', async () => {
+  const ordinaryQuote = api.previewTariffPurchase.getMockImplementation()!;
+  api.previewTariffPurchase.mockImplementation(async (params) => ({
+    ...await ordinaryQuote(params), first_period_prepaid: true,
+    total_kopeks: 0, missing_kopeks: 0, renewal_period_price_kopeks: 90000,
+  }));
+  api.purchaseTariff.mockResolvedValue({
+    success: true, first_period_prepaid: true, charged_amount: 0, provisioning: true, subscription_id: 81,
+  });
+  privateApi.getSubscription.mockResolvedValue(null);
+  show(false, false, 1, false, true, true);
+  expect(screen.getByText('rv.pick.individual.firstPrepaid')).toBeTruthy();
+  expect(screen.queryByText('rv.pay.topUpNeeded')).toBe(null);
+  expect(screen.queryByRole('button', { name: 'rv.pay.payBtn' })).toBe(null);
+  const activate = screen.getByRole('button', { name: 'rv.pick.individual.activate' });
+  await waitFor(() => expect((activate as HTMLButtonElement).disabled).toBe(false));
+  expect(api.purchaseTariff).not.toHaveBeenCalled();
+  fireEvent.click(activate);
+  await screen.findByText('rv.pick.individual.activationPreparing');
+  expect(api.purchaseTariff).toHaveBeenCalledOnce();
 });
