@@ -176,6 +176,8 @@ export default function TelegramLoginButton({ referralCode }: TelegramLoginButto
     widgetConfig?.request_access,
     scriptLoaded,
     handleScriptFailed,
+    showDeepLinkUI,
+    consent.pending,
   ]);
 
   // Legacy widget effect with timeout
@@ -614,23 +616,30 @@ export default function TelegramLoginButton({ referralCode }: TelegramLoginButto
   return (
     <div className="flex flex-col space-y-3">
       {isOIDC ? (
-        <button
-          type="button"
-          onClick={() => {
-            setOidcError('');
-            setOidcLoading(true);
-            if (window.Telegram?.Login) {
-              window.Telegram.Login.open();
-            } else {
-              setOidcLoading(false);
-            }
-          }}
-          disabled={oidcLoading || !scriptLoaded}
-          className="btn btn-primary rv-btn-lg w-full"
-        >
-          {tgIcon}
-          {oidcLoading ? t('common.loading') : t('auth.loginWithTelegram')}
-        </button>
+        <div className="flex justify-center">
+          <button
+            type="button"
+            onClick={(event) => {
+              // The official SDK also listens for .tg-auth-button clicks on document.
+              // Stop propagation because we invoke its open() method here to track loading.
+              event.stopPropagation();
+              setOidcError('');
+              setOidcLoading(true);
+              try {
+                if (!window.Telegram?.Login) throw new Error('Telegram Login unavailable');
+                window.Telegram.Login.open();
+              } catch {
+                setOidcLoading(false);
+                setOidcError(t('auth.loginFailed'));
+              }
+            }}
+            disabled={oidcLoading || !scriptLoaded}
+            className="tg-auth-button"
+            aria-label={t('auth.loginWithTelegram')}
+          >
+            <span>{oidcLoading ? t('common.loading') : t('auth.loginWithTelegram')}</span>
+          </button>
+        </div>
       ) : (
         <button
           type="button"
@@ -642,7 +651,18 @@ export default function TelegramLoginButton({ referralCode }: TelegramLoginButto
         </button>
       )}
       <p className="text-center text-xs text-dark-400">{t('rv.login.fastest')}</p>
-      {oidcError && <p className="text-center text-xs text-error-500">{oidcError}</p>}
+      {oidcError && (
+        <div className="space-y-2 text-center">
+          <p className="text-xs text-error-500">{oidcError}</p>
+          <button
+            type="button"
+            onClick={() => setManualDeepLink(true)}
+            className="text-xs text-dark-400 underline decoration-dotted"
+          >
+            {t('auth.openBotToLogin')}
+          </button>
+        </div>
+      )}
       {!isOIDC && (
         <div className="sr-only" aria-hidden="true">
           <div ref={containerRef} />
