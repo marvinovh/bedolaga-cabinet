@@ -17,6 +17,7 @@ import {
   type EmailAuthEnabled,
 } from '../api/branding';
 import { getAndClearReturnUrl, tokenStorage } from '../utils/token';
+import { redirectPendingNativeCabinetLogin } from '../utils/nativeCabinetLoginReturn';
 import { getApiErrorCode, getApiErrorMessage } from '../utils/api-error';
 import { isInTelegramWebApp, getTelegramInitData, useTelegramSDK } from '../hooks/useTelegramSDK';
 import { closeMiniApp } from '@telegram-apps/sdk-react';
@@ -205,7 +206,7 @@ export default function Login() {
 
   useEffect(() => {
     if (isAuthenticated) {
-      navigate(getReturnUrl(), { replace: true });
+      if (!redirectPendingNativeCabinetLogin()) navigate(getReturnUrl(), { replace: true });
     }
   }, [isAuthenticated, navigate, getReturnUrl]);
 
@@ -230,7 +231,7 @@ export default function Login() {
         const initData = getTelegramInitData() || initialInitData;
         try {
           await loginWithTelegram(initData);
-          navigate(getReturnUrl(), { replace: true });
+          if (!redirectPendingNativeCabinetLogin()) navigate(getReturnUrl(), { replace: true });
           return;
         } catch (err) {
           const error = err as { response?: { status?: number } };
@@ -242,7 +243,7 @@ export default function Login() {
           // Не ошибка входа, а недостающее согласие: показываем чекбоксы.
           const needsConsent = consent.capture(err, async (accepted) => {
             await loginWithTelegram(initData, accepted);
-            navigate(getReturnUrl(), { replace: true });
+            if (!redirectPendingNativeCabinetLogin()) navigate(getReturnUrl(), { replace: true });
           });
           if (needsConsent) {
             setIsLoading(false);
@@ -309,7 +310,7 @@ export default function Login() {
     try {
       if (authMode === 'login') {
         await loginWithEmail(email, password);
-        navigate(getReturnUrl(), { replace: true });
+        if (!redirectPendingNativeCabinetLogin()) navigate(getReturnUrl(), { replace: true });
       } else {
         const result = await registerWithEmail(
           email,

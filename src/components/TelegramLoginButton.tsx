@@ -13,6 +13,7 @@ import { copyToClipboard } from '../utils/clipboard';
 import { isEndpointMissingError } from '../utils/api-error';
 import { useLegalConsentGate } from '../hooks/useLegalConsentGate';
 import LegalConsentGate from './LegalConsentGate';
+import { redirectPendingNativeCabinetLogin } from '../utils/nativeCabinetLoginReturn';
 
 interface TelegramLoginButtonProps {
   referralCode?: string;
@@ -99,13 +100,13 @@ export default function TelegramLoginButton({ referralCode }: TelegramLoginButto
       setOidcLoading(true);
       setOidcError('');
       await loginWithTelegramOIDC(idToken);
-      if (mountedRef.current) navigate('/');
+      if (mountedRef.current && !redirectPendingNativeCabinetLogin()) navigate('/');
     } catch (err: unknown) {
       if (!mountedRef.current) return;
       // 428 «нужно согласие»: повторяем с тем же id_token — бэк не гасит его на 428.
       const needsConsent = consent.capture(err, async (accepted) => {
         await loginWithTelegramOIDC(idToken, accepted);
-        if (mountedRef.current) navigate('/');
+        if (mountedRef.current && !redirectPendingNativeCabinetLogin()) navigate('/');
       });
       if (needsConsent) return;
       setOidcError(getLocalizedApiErrorMessage(err, t('common.error'), t));
@@ -221,13 +222,13 @@ export default function TelegramLoginButton({ referralCode }: TelegramLoginButto
       try {
         setWidgetError('');
         await loginWithTelegramWidget(widgetData);
-        navigate('/');
+        if (!redirectPendingNativeCabinetLogin()) navigate('/');
       } catch (err: unknown) {
         // 428 «нужно согласие»: повторяем тот же payload с галочками. Остальные
         // ошибки раньше глотались молча — стор их не показывает, показываем здесь.
         const needsConsent = consent.capture(err, async (accepted) => {
           await loginWithTelegramWidget(widgetData, accepted);
-          navigate('/');
+          if (!redirectPendingNativeCabinetLogin()) navigate('/');
         });
         if (needsConsent) return;
         setWidgetError(getLocalizedApiErrorMessage(err, '', t));
@@ -327,7 +328,7 @@ export default function TelegramLoginButton({ referralCode }: TelegramLoginButto
           }
           if (mountedRef.current) {
             setDeepLinkPolling(false);
-            navigate('/');
+            if (!redirectPendingNativeCabinetLogin()) navigate('/');
           }
         } catch (err: unknown) {
           if (!mountedRef.current) return;
@@ -431,7 +432,7 @@ export default function TelegramLoginButton({ referralCode }: TelegramLoginButto
             }
             if (mountedRef.current) {
               setDeepLinkPolling(false);
-              navigate('/');
+              if (!redirectPendingNativeCabinetLogin()) navigate('/');
             }
           } catch (err: unknown) {
             if (!mountedRef.current) return;

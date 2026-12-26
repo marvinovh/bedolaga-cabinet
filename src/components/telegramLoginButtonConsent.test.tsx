@@ -59,6 +59,12 @@ vi.mock('../api/branding', () => ({
 
 vi.mock('../api/auth', () => ({ authApi: {} }));
 
+const { redirectNative } = vi.hoisted(() => ({ redirectNative: vi.fn(() => false) }));
+vi.mock('../utils/nativeCabinetLoginReturn', () => ({
+  redirectPendingNativeCabinetLogin: redirectNative,
+}));
+
+
 type OIDCCallback = (data: { id_token?: string; error?: string }) => void;
 const SCRIPT_ID = 'telegram-login-oidc-script';
 
@@ -103,6 +109,8 @@ async function renderButton() {
 beforeEach(() => {
   loginWithTelegramOIDC.mockReset();
   navigate.mockReset();
+  redirectNative.mockReset();
+  redirectNative.mockReturnValue(false);
 });
 
 afterEach(() => {
@@ -125,6 +133,18 @@ describe('TelegramLoginButton (OIDC): 428 «нужно согласие»', () =
     await act(async () => stub.callback()({ error: 'popup_closed' }));
     expect((button as HTMLButtonElement).disabled).toBe(false);
     expect(screen.getByRole('button', { name: 'auth.openBotToLogin' })).toBeTruthy();
+  });
+
+  it('returns a successful native app login to the confirmation page instead of cabinet home', async () => {
+    loginWithTelegramOIDC.mockResolvedValue(undefined);
+    redirectNative.mockReturnValue(true);
+    const stub = installTelegramLoginStub();
+    await renderButton();
+    await waitFor(() => expect(stub.init).toHaveBeenCalled());
+    await act(async () => stub.callback()({ id_token: 'synthetic-token' }));
+    expect(loginWithTelegramOIDC).toHaveBeenCalledWith('synthetic-token');
+    expect(redirectNative).toHaveBeenCalledTimes(1);
+    expect(navigate).not.toHaveBeenCalled();
   });
 
   it('показывает чекбоксы вместо падения и повторяет вход с тем же id_token', async () => {

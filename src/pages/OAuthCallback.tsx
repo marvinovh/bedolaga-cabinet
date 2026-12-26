@@ -13,6 +13,7 @@ import {
 } from '../utils/oauth';
 import type { ServerCompleteResponse } from '../types';
 import { ExclamationIcon } from '@/components/icons';
+import { redirectPendingNativeCabinetLogin } from '../utils/nativeCabinetLoginReturn';
 
 type CallbackMode = 'login' | 'link-browser' | 'link-server';
 
@@ -108,12 +109,12 @@ export default function OAuthCallback() {
       if (mode === 'login' && provider && state) {
         // Login flow
         if (isAuthenticated) {
-          navigate('/', { replace: true });
+          if (!redirectPendingNativeCabinetLogin()) navigate('/', { replace: true });
           return;
         }
         try {
           await loginWithOAuth(provider, code, state, deviceId);
-          navigate('/', { replace: true });
+          if (!redirectPendingNativeCabinetLogin()) navigate('/', { replace: true });
         } catch (err: unknown) {
           const detail = getErrorDetail(err);
           setError(
