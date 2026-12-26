@@ -1,3 +1,4 @@
+import { VpnStatusHeading } from './VpnStatusHeading';
 import { getLocalizedApiErrorMessage } from '@/utils/api-error-display';
 import { uiLocale } from '@/utils/uiLocale';
 import { useState } from 'react';
@@ -11,7 +12,7 @@ import { useCurrency } from '../../hooks/useCurrency';
 import { useHapticFeedback } from '../../platform/hooks/useHaptic';
 import { getInsufficientBalanceError } from '../../utils/subscriptionHelpers';
 import { needsTariff, tariffSelectionPath } from '../../utils/legacySubscription';
-import { ClockIcon, ExclamationIcon, PlusIcon, SubscriptionIcon } from '@/components/icons';
+import { ExclamationIcon, PlusIcon, SubscriptionIcon } from '@/components/icons';
 
 interface SubscriptionCardExpiredProps {
   subscription: Subscription;
@@ -133,30 +134,20 @@ export default function SubscriptionCardExpired({
   const primary = 'btn btn-primary rv-btn-lg w-full sm:w-auto';
 
   return (
-    <section className={`bento-card !p-5 sm:!p-8 ${className ?? ''}`} style={{ borderColor: tone }}>
+    <section data-snow-surface="" className={`bento-card !p-5 sm:!p-8 ${className ?? ''}`} style={{ borderColor: tone }}>
       <div className="flex items-center justify-between gap-3">
-        <p className="rv-kicker min-w-0 truncate" style={{ color: tone }}>
-          <span className="truncate">{title}</span>
+        <p className="rv-kicker min-w-0 break-words before:hidden" style={{ color: tone }}>
+          {title}
         </p>
-        <span className="badge-neutral shrink-0">
-          {isLimited ? (
+        {isLimited && (
+          <span className="badge-neutral shrink-0">
             <ExclamationIcon className="h-3.5 w-3.5" />
-          ) : (
-            <ClockIcon className="h-3.5 w-3.5" />
-          )}
-          {isLimited ? t('rv.limited') : t('rv.notWorking')}
-        </span>
+            {t('rv.limited')}
+          </span>
+        )}
       </div>
 
-      <h2 className="rv-d mt-5 text-[56px] text-dark-100 sm:text-[80px]">
-        {t('rv.vpn')}{' '}
-        <span
-          className="rv-pill inline-block px-[0.18em] !text-[#111]"
-          style={{ background: tone }}
-        >
-          {isLimited ? t('rv.paused') : t('rv.notWorking')}
-        </span>
-      </h2>
+      <VpnStatusHeading working={false} limited={isLimited} />
 
       {isLimited && (
         <p className="mt-4 text-base text-dark-300">

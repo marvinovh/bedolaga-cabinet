@@ -1,3 +1,4 @@
+import { VpnStatusHeading } from './VpnStatusHeading';
 import { hasUnknownManagedTraffic } from '@/utils/trafficAccounting';
 import ManagedTrafficSummary from '@/components/subscription/ManagedTrafficSummary';
 import { uiLocale } from '@/utils/uiLocale';
@@ -70,12 +71,9 @@ export default function SubscriptionCardActive({
   return (
     <div className="space-y-3 lg:space-y-5">
       {/* ─── Герой ─── */}
-      <section
-        className="bento-card rv-card-acc rv-topo !p-5 sm:!p-8"
-        data-onboarding="connect-devices"
-      >
+      <section data-snow-surface="" className="bento-card rv-card-acc rv-topo !p-5 sm:!p-8">
         <div className="flex items-center justify-between gap-3">
-          <p className="rv-kicker min-w-0">
+          <p className="rv-kicker min-w-0 before:hidden">
             <span className="line-clamp-2 min-w-0 break-words">
               {subscription.tariff_name || t('subscription.currentPlan')}
             </span>
@@ -86,10 +84,7 @@ export default function SubscriptionCardActive({
           </span>
         </div>
 
-        <h2 className="rv-d mt-5 text-[60px] sm:text-[88px]">
-          {t('rv.vpn')}{' '}
-          <span className="rv-pill rv-pill-ink inline-block px-[0.18em]">{t('rv.works')}</span>
-        </h2>
+        <VpnStatusHeading working />
 
         <p className="mt-4 text-[17px] font-medium leading-snug sm:text-lg">
           <Trans
@@ -114,6 +109,7 @@ export default function SubscriptionCardActive({
                 navigate(`/connection?sub=${subscription.id}`);
               }}
               aria-disabled={isAtDeviceLimit}
+              data-onboarding="connect-devices"
               className={cn(
                 'btn btn-primary rv-btn-lg rv-btn-ink w-full sm:w-auto',
                 isAtDeviceLimit && 'opacity-60',

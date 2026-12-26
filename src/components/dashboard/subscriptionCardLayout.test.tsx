@@ -4,7 +4,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { PlatformProvider } from '@/platform/PlatformProvider';
-import type { Subscription } from '@/types';
+import type { Subscription, SubscriptionListItem } from '@/types';
 
 /**
  * Вёрстка карточки подписки на телефоне.
@@ -125,5 +125,41 @@ describe('индикатор устройств', () => {
 
     expect(slots(container)).toHaveLength(0);
     expect(container.querySelector('.rv-meter > i')).toBeTruthy();
+  });
+});
+
+describe('герой нескольких подписок', () => {
+  it.each([
+    { status: 'disabled', label: 'Стандартный' },
+    { status: 'active', label: 'Стандартный • Премиум' },
+  ])('показывает активные тарифы, когда второй тариф $status', async ({ status, label }) => {
+    const { MultiSubscriptions } = await import('./MultiSubscriptions');
+    const standard: SubscriptionListItem = {
+      ...subscription(),
+      tariff_id: 7,
+      tariff_name: 'Стандартный',
+      end_date: null,
+      subscription_crypto_link: null,
+    };
+    const client = new QueryClient({ defaultOptions: { queries: { enabled: false } } });
+
+    render(
+      <QueryClientProvider client={client}>
+        <MemoryRouter>
+          <MultiSubscriptions
+            subscriptions={[
+              { ...standard, id: 1, status: 'disabled', tariff_name: 'Базовый' },
+              standard,
+              { ...standard, id: 2, status, tariff_name: 'Премиум' },
+            ]}
+            tariffs={undefined}
+            canBuyMore={false}
+          />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+
+    const hero = screen.getByRole('heading', { name: 'rv.vpn rv.works' }).parentElement;
+    expect(hero?.firstElementChild?.textContent).toBe(label);
   });
 });

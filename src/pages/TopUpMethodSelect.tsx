@@ -27,6 +27,7 @@ export default function TopUpMethodSelect() {
     const returnTo = searchParams.get('returnTo');
     if (amount) params.set('amount', amount);
     if (returnTo) params.set('returnTo', returnTo);
+    if (searchParams.get('checkout') === '1') params.set('checkout', '1');
     const qs = params.toString();
     navigate(`/balance/top-up/${methodId}${qs ? `?${qs}` : ''}`);
   };
@@ -57,6 +58,12 @@ export default function TopUpMethodSelect() {
           ) : (
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
               {paymentMethods.map((method) => {
+                const checkoutAmount = Number(searchParams.get('amount')) * 100;
+                const canPay =
+                  method.is_available &&
+                  (searchParams.get('checkout') !== '1' ||
+                    (checkoutAmount >= method.min_amount_kopeks &&
+                      checkoutAmount <= method.max_amount_kopeks));
                 const methodKey = method.id.toLowerCase().replace(/-/g, '_');
                 const translatedName = t(`balance.paymentMethods.${methodKey}.name`, {
                   defaultValue: '',
@@ -68,9 +75,9 @@ export default function TopUpMethodSelect() {
                 return (
                   <Card
                     key={method.id}
-                    interactive={method.is_available}
-                    className={!method.is_available ? 'cursor-not-allowed opacity-50' : ''}
-                    onClick={() => method.is_available && handleMethodClick(method.id)}
+                    interactive={canPay}
+                    className={!canPay ? 'cursor-not-allowed opacity-50' : ''}
+                    onClick={() => canPay && handleMethodClick(method.id)}
                   >
                     <div className="flex items-center gap-3">
                       <PaymentMethodIcon method={methodKey} className="h-8 w-8 flex-shrink-0" />

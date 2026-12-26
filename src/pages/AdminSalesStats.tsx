@@ -1,8 +1,8 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 
-import type { SalesStatsParams } from '../api/adminSalesStats';
+import { getSalesPeriod, SALES_PERIODS } from '../utils/salesPeriod';
 import { salesStatsApi } from '../api/adminSalesStats';
 import { SALES_STATS } from '../constants/salesStats';
 import { useCurrency } from '../hooks/useCurrency';
@@ -22,32 +22,6 @@ type TabId = 'trials' | 'sales' | 'renewals' | 'addons' | 'deposits' | 'payment'
 
 type Delta = { percent: number; trend: 'up' | 'down' | 'stable' };
 
-/** Same-length window immediately before the selected one, for period-over-period
- * deltas. Returns null for "all time" — nothing meaningful to compare against. */
-function getPreviousPeriodParams(period: {
-  days?: number;
-  startDate?: string;
-  endDate?: string;
-}): SalesStatsParams | null {
-  if (period.startDate && period.endDate) {
-    const start = new Date(period.startDate).getTime();
-    const length = new Date(period.endDate).getTime() - start;
-    return {
-      start_date: new Date(start - length).toISOString(),
-      end_date: new Date(start).toISOString(),
-    };
-  }
-  if (period.days !== undefined && period.days > 0) {
-    const dayMs = 86_400_000;
-    const now = Date.now();
-    return {
-      start_date: new Date(now - 2 * period.days * dayMs).toISOString(),
-      end_date: new Date(now - period.days * dayMs).toISOString(),
-    };
-  }
-  return null;
-}
-
 function computeDelta(current: number, previous: number): Delta | null {
   if (previous === 0) return current === 0 ? null : { percent: 100, trend: 'up' };
   const percent = Math.round(((current - previous) / previous) * 1000) / 10;
@@ -60,13 +34,24 @@ export default function AdminSalesStats() {
   const money = (kopeks: number) =>
     `${formatAmount(kopeks / SALES_STATS.KOPEKS_DIVISOR, 0)} ${currencySymbol}`;
 
-  const [days, setDays] = useState(30);
+  const [{ period, params, prevParams }, setPeriod] = useState(() => getSalesPeriod(30));
   const [activeTab, setActiveTab] = useState<TabId>('sales');
   const [showDetails, setShowDetails] = useState(false);
   const [method, setMethod] = useState<string>('all');
 
-  const params: SalesStatsParams = useMemo(() => ({ days }), [days]);
-  const prevParams = useMemo(() => getPreviousPeriodParams({ days }), [days]);
+  useEffect(() => {
+    if (typeof period === 'number') return;
+    const refresh = () => {
+      if (!document.hidden) setPeriod(getSalesPeriod(period));
+    };
+    const timer = window.setInterval(refresh, SALES_STATS.STALE_TIME);
+    document.addEventListener('visibilitychange', refresh);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', refresh);
+    };
+  }, [period]);
+
   const q = <T,>(key: string, fn: () => Promise<T>, enabled = true) => ({
     queryKey: ['sales-stats', key, params],
     queryFn: fn,
@@ -80,9 +65,8 @@ export default function AdminSalesStats() {
   );
   const { data: prevSummary } = useQuery({
     queryKey: ['sales-stats', 'summary', prevParams],
-    queryFn: () => salesStatsApi.getSummary(prevParams as SalesStatsParams),
+    queryFn: () => salesStatsApi.getSummary(prevParams),
     staleTime: SALES_STATS.STALE_TIME,
-    enabled: prevParams !== null,
   });
   const { data: sales } = useQuery(q('subscriptions', () => salesStatsApi.getSales(params)));
   const { data: trials } = useQuery(q('trials', () => salesStatsApi.getTrials(params)));
@@ -105,14 +89,51 @@ export default function AdminSalesStats() {
     sales?.avg_order_kopeks ??
     (paymentsCount ? Math.round((summary?.total_revenue_kopeks ?? 0) / paymentsCount) : 0);
 
-  // Воронка новичков: регистрация → пробный → оплата → продление.
-  const funnel = [
-    { label: t('rv.sl.f.registered'), value: trials?.total_registrations ?? 0 },
-    { label: t('rv.sl.f.trial'), value: trials?.total_trials ?? 0 },
-    { label: t('rv.sl.f.paid'), value: summary?.new_paid_subscriptions ?? 0, acc: true },
-    { label: t('rv.sl.f.renewed'), value: renewals?.total_renewals ?? 0, acc: true },
+  // These are period totals of different event types, not a user-level cohort.
+  // Keep the ratios clearly labeled as volume comparisons; the trial and renewal
+  // rates below come from their dedicated backend calculations.
+  const funnelSteps = [
+    { key: 'registered', label: t('rv.sl.f.registered'), value: trials?.total_registrations ?? 0 },
+    { key: 'trial', label: t('rv.sl.f.trial'), value: trials?.total_trials ?? 0 },
+    { key: 'paid', label: t('rv.sl.f.paid'), value: summary?.new_paid_subscriptions ?? 0 },
+    { key: 'renewed', label: t('rv.sl.f.renewed'), value: renewals?.total_renewals ?? 0 },
   ];
-  const funnelMax = Math.max(1, ...funnel.map((f) => f.value));
+  const registrationCount = funnelSteps[0].value;
+  const funnel = funnelSteps.map((step, index) => {
+    const previousValue = index > 0 ? funnelSteps[index - 1].value : null;
+    return {
+      ...step,
+      previousValue,
+      stepRate:
+        previousValue === null
+          ? 100
+          : previousValue > 0
+            ? (step.value / previousValue) * 100
+            : null,
+      fromStart: registrationCount > 0 ? (step.value / registrationCount) * 100 : null,
+      delta: previousValue === null ? null : step.value - previousValue,
+    };
+  });
+  const funnelMax = Math.max(1, ...funnel.map((step) => step.value));
+  const biggestFunnelDrop = funnel
+    .slice(1)
+    .filter((step) => step.delta !== null && step.delta < 0 && (step.previousValue ?? 0) > 0)
+    .sort(
+      (a, b) =>
+        Math.abs((b.delta ?? 0) / (b.previousValue ?? 1)) -
+        Math.abs((a.delta ?? 0) / (a.previousValue ?? 1)),
+    )[0];
+
+  const paymentAttempts = health?.total_attempts ?? 0;
+  const paymentPaid = health?.total_paid ?? 0;
+  const paymentNotCompleted = Math.max(0, paymentAttempts - paymentPaid);
+  const gatewayRows = [...(health?.by_gateway ?? [])]
+    .filter((gateway) => gateway.total > 0)
+    .sort((a, b) => b.total - a.total);
+  const gatewayMax = Math.max(1, ...gatewayRows.map((gateway) => gateway.total));
+  const number = (value: number) => value.toLocaleString(uiLocale());
+  const percent = (value: number) =>
+    `${value.toLocaleString(uiLocale(), { maximumFractionDigits: 1 })}%`;
 
   const byTariff = [...(sales?.by_tariff ?? [])].sort((a, b) => b.count - a.count);
   const tariffTotal = Math.max(
@@ -186,18 +207,29 @@ export default function AdminSalesStats() {
           <p className="text-[13px] font-medium text-dark-400">{t('rv.sl.crumb')}</p>
           <h1 className="rv-d mt-1 text-[44px] text-dark-100 lg:text-[56px]">{t('rv.sl.title')}</h1>
         </div>
-        <div className="flex w-full items-center gap-3 lg:w-auto">
-          <div className="rv-seg flex-1 lg:w-[340px] lg:flex-none" role="tablist">
-            {[7, 30, 365].map((d) => (
+        <div className="flex w-full flex-wrap items-center justify-end gap-3 lg:w-auto">
+          <div
+            className="rv-seg !grid w-full grid-cols-6 sm:!flex sm:w-auto sm:flex-1 lg:flex-none"
+            role="tablist"
+          >
+            {SALES_PERIODS.map((value) => (
               <button
-                key={d}
+                key={value}
                 type="button"
                 role="tab"
-                aria-selected={days === d}
-                className={days === d ? 'on' : undefined}
-                onClick={() => setDays(d)}
+                aria-selected={period === value}
+                className={cn(
+                  'sm:!flex-auto sm:whitespace-nowrap lg:!px-4',
+                  typeof value === 'string' ? 'col-span-3' : 'col-span-2',
+                  period === value && 'on',
+                )}
+                onClick={() => setPeriod(getSalesPeriod(value))}
               >
-                {d === 365 ? t('rv.sl.year') : t('rv.pick.days', { count: d })}
+                {typeof value === 'string'
+                  ? t(`rv.sl.${value}`)
+                  : value === 365
+                    ? t('rv.sl.year')
+                    : t('rv.pick.days', { count: value })}
               </button>
             ))}
           </div>
@@ -261,34 +293,93 @@ export default function AdminSalesStats() {
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1.75fr)_minmax(0,1fr)] lg:gap-5">
         <section className="bento-card !p-5 lg:!p-6">
-          <h2 className="rv-d text-[32px] text-dark-100">{t('rv.sl.funnel')}</h2>
-          <div className="mt-4 flex flex-col gap-3">
-            {funnel.map((f) => (
-              <div
-                key={f.label}
-                className="grid grid-cols-[120px_minmax(0,1fr)] items-center gap-3 lg:grid-cols-[150px_minmax(0,1fr)]"
-              >
-                <span className="text-sm font-bold text-dark-100">{f.label}</span>
-                <span
-                  className={cn(
-                    'flex h-10 min-w-[64px] items-center rounded-[10px] px-3 font-display text-xl',
-                    f.acc ? 'bg-accent-500 text-[#111]' : 'bg-dark-700 text-dark-100',
-                  )}
-                  style={{ width: `${Math.max(14, (f.value / funnelMax) * 100)}%` }}
-                >
-                  {f.value.toLocaleString('ru-RU')}
-                </span>
-              </div>
-            ))}
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <h2 className="rv-d text-[32px] text-dark-100">{t('rv.sl.funnel')}</h2>
+              <p className="mt-1 max-w-2xl text-xs leading-relaxed text-dark-400">
+                {t('rv.sl.funnelScope')}
+              </p>
+            </div>
+            {biggestFunnelDrop && (
+              <span className="rounded-full bg-[var(--rv-bad-bg)] px-3 py-1.5 text-xs font-bold text-[var(--rv-bad)]">
+                {t('rv.sl.funnelLargestDrop', {
+                  from: funnelSteps[
+                    funnel.findIndex((step) => step.key === biggestFunnelDrop.key) - 1
+                  ]?.label,
+                  to: biggestFunnelDrop.label,
+                  count: number(Math.abs(biggestFunnelDrop.delta ?? 0)),
+                  percent: percent(
+                    Math.abs(
+                      ((biggestFunnelDrop.delta ?? 0) / (biggestFunnelDrop.previousValue ?? 1)) *
+                        100,
+                    ),
+                  ),
+                })}
+              </span>
+            )}
           </div>
-          {trials && trials.total_registrations > 0 && (
-            <p className="mt-4 text-sm text-dark-300">
-              {t('rv.sl.funnelNote', {
-                trial: Math.round((trials.total_trials / trials.total_registrations) * 100),
-                paid: Math.round(summary?.trial_to_paid_conversion ?? trials.conversion_rate ?? 0),
-              })}
-            </p>
-          )}
+
+          <div className="mt-5 flex flex-col gap-4">
+            {funnel.map((step, index) => {
+              const isLargestDrop = step.key === biggestFunnelDrop?.key;
+              return (
+                <div key={step.key} className="rv-row !min-h-0 !items-stretch !gap-3 !px-0 !py-3.5">
+                  <span className="mt-0.5 grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-[var(--rv-s3)] text-xs font-bold text-dark-300">
+                    {index + 1}
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center justify-between gap-3">
+                      <span className="min-w-0 text-sm font-bold text-dark-100">{step.label}</span>
+                      <strong className="rv-num shrink-0 text-xl text-dark-100">
+                        {number(step.value)}
+                      </strong>
+                    </div>
+                    <div className={cn('rv-meter mt-2 !h-2', isLargestDrop && 'rv-bad')}>
+                      <i style={{ width: `${Math.max(3, (step.value / funnelMax) * 100)}%` }} />
+                    </div>
+                    <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] font-medium text-dark-400">
+                      <span>
+                        {index === 0
+                          ? t('rv.sl.funnelBaseline')
+                          : t('rv.sl.funnelStepRate', {
+                              percent: step.stepRate === null ? '—' : percent(step.stepRate),
+                            })}
+                      </span>
+                      {step.fromStart !== null && (
+                        <span>
+                          {t('rv.sl.funnelFromStart', { percent: percent(step.fromStart) })}
+                        </span>
+                      )}
+                      {step.delta !== null && (
+                        <span
+                          className={step.delta < 0 ? 'text-[var(--rv-bad)]' : 'text-accent-400'}
+                        >
+                          {t(step.delta < 0 ? 'rv.sl.funnelDeltaDown' : 'rv.sl.funnelDeltaUp', {
+                            count: number(Math.abs(step.delta)),
+                          })}
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+
+          <div className="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-2">
+            <div className="rv-kpi !p-3.5">
+              <span className="k block">{t('rv.sl.funnelTrialConversion')}</span>
+              <strong className="n !mt-2 !text-[30px]">
+                {percent(trials?.conversion_rate ?? summary?.trial_to_paid_conversion ?? 0)}
+              </strong>
+            </div>
+            <div className="rv-kpi !p-3.5">
+              <span className="k block">{t('rv.sl.funnelRenewalRate')}</span>
+              <strong className="n !mt-2 !text-[30px]">
+                {percent(renewals?.renewal_rate ?? 0)}
+              </strong>
+            </div>
+          </div>
         </section>
 
         <section className="bento-card !p-5 lg:!p-6">
@@ -324,6 +415,82 @@ export default function AdminSalesStats() {
           )}
         </section>
       </div>
+
+      <section className="bento-card !p-5 lg:!p-6">
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <h2 className="rv-d text-[30px] text-dark-100">{t('rv.sl.paymentFunnel')}</h2>
+            <p className="mt-1 text-xs text-dark-400">{t('rv.sl.paymentFunnelScope')}</p>
+          </div>
+          <span className="text-xs font-bold text-accent-400">
+            {t('rv.sl.success', { percent: Math.round(health?.success_rate ?? 0) })}
+          </span>
+        </div>
+
+        <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4">
+          {[
+            { label: t('rv.sl.paymentAttempts'), value: paymentAttempts, accent: false },
+            { label: t('rv.sl.paymentPaid'), value: paymentPaid, accent: true },
+            { label: t('rv.sl.paymentNotCompleted'), value: paymentNotCompleted },
+            {
+              label: t('rv.sl.paymentProcessingErrors'),
+              value: health?.failed_purchases ?? 0,
+              hint: t('rv.sl.paymentProcessingErrorsHint'),
+              accent: false,
+            },
+          ].map((item) => (
+            <div key={item.label} className={cn('rv-kpi !p-3.5', item.accent && 'acc')}>
+              <span className="k block min-h-8 leading-snug" title={item.hint}>
+                {item.label}
+              </span>
+              <strong className="n !mt-2 !text-[30px]">{number(item.value)}</strong>
+            </div>
+          ))}
+        </div>
+
+        {gatewayRows.length > 0 ? (
+          <div className="mt-5">
+            <h3 className="text-sm font-bold text-dark-100">{t('rv.sl.gatewayBreakdown')}</h3>
+            <div className="mt-3 flex flex-col gap-3">
+              {gatewayRows.map((gateway) => {
+                const notCompleted = Math.max(0, gateway.total - gateway.paid);
+                return (
+                  <div
+                    key={gateway.method}
+                    className="rv-row !min-h-0 !items-start !gap-4 !px-0 !py-3"
+                  >
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-xs">
+                        <span className="font-bold text-dark-100">
+                          {methodLabel(gateway.method)}
+                        </span>
+                        <span className="text-dark-400">
+                          {t('rv.sl.gatewayPaid', { count: number(gateway.paid) })} ·{' '}
+                          {t('rv.sl.gatewayNotCompleted', { count: number(notCompleted) })} ·{' '}
+                          {percent(gateway.success_rate)}
+                        </span>
+                      </div>
+                      <div className="rv-meter mt-2 !h-2">
+                        <i
+                          style={{ width: `${Math.max(2, (gateway.total / gatewayMax) * 100)}%` }}
+                        />
+                      </div>
+                      <div className="mt-1.5 flex items-center justify-between gap-3 text-[10px] text-dark-500">
+                        <span>{t('rv.sl.gatewayAttempts', { count: number(gateway.total) })}</span>
+                        <span>
+                          {t('rv.sl.success', { percent: Math.round(gateway.success_rate) })}
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        ) : (
+          <p className="mt-5 text-sm text-dark-400">{t('rv.sl.noPaymentAttempts')}</p>
+        )}
+      </section>
 
       <section className="flex flex-col gap-3">
         <div className="flex flex-wrap items-end justify-between gap-3">

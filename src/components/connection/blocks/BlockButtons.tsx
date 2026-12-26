@@ -100,8 +100,12 @@ export function BlockButtons({
         }
 
         if (btn.type === 'copyButton') {
-          if (hideLink) return null;
-          const url = btn.resolvedUrl || subscriptionUrl;
+          const template = btn.url || btn.link || '';
+          const isAuthKey = template === '{{RICH_AUTH_KEY}}';
+          if (hideLink && !isAuthKey) return null;
+          const url = isAuthKey
+            ? subscriptionUrl && resolveTemplate(template, { subscriptionUrl, username })
+            : btn.resolvedUrl || subscriptionUrl;
           if (!url) return null;
           return (
             <button
@@ -115,7 +119,7 @@ export function BlockButtons({
             >
               {copied ? <CheckIcon /> : btnIcon || <CopyIcon />}
               {copied
-                ? t('subscription.connection.copied')
+                ? t(isAuthKey ? 'common.copied' : 'subscription.connection.copied')
                 : btnText || getBaseTranslation('copyLink', 'subscription.connection.copyLink')}
             </button>
           );

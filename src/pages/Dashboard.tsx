@@ -1,3 +1,6 @@
+import { Wrapped } from '@/components/wrapped/Wrapped';
+import RaffleHomeBanner from '../components/dashboard/RaffleHomeBanner';
+import PendingLandingPurchases from '../components/dashboard/PendingLandingPurchases';
 import { getLocalizedApiErrorMessage } from '../utils/api-error-display';
 import { useState, useEffect, useMemo, useRef } from 'react';
 import { useQueries, useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
@@ -162,7 +165,7 @@ export default function Dashboard() {
 
   const activateTrialMutation = useMutation({
     mutationFn: () => subscriptionApi.activateTrial(),
-    onSuccess: () => {
+    onSuccess: (activatedSubscription) => {
       setTrialError(null);
       queryClient.invalidateQueries({ queryKey: ['subscription'] });
       queryClient.invalidateQueries({ queryKey: ['subscriptions-list'] });
@@ -170,6 +173,7 @@ export default function Dashboard() {
       queryClient.invalidateQueries({ queryKey: ['balance'] });
       queryClient.invalidateQueries({ queryKey: ['purchase-options'] });
       refreshUser();
+      navigate(`/connection?sub=${activatedSubscription.id}`);
     },
     onError: (error: unknown) => {
       setTrialError(getLocalizedApiErrorMessage(error, t('common.error'), t));
@@ -373,6 +377,7 @@ export default function Dashboard() {
           )}
         </div>
 
+        <Wrapped />
         {/* Pending Gift Activations */}
         {pendingGifts && pendingGifts.length > 0 && <PendingGiftCard gifts={pendingGifts} />}
 
@@ -452,6 +457,8 @@ export default function Dashboard() {
 
         {/* Promo Offers */}
         <PromoOffersSection />
+        <PendingLandingPurchases />
+        <RaffleHomeBanner />
 
         {/* «−9% Продли сразу на 90 дней» */}
         {subscription?.is_active && !subscription.is_trial && !multiView && (

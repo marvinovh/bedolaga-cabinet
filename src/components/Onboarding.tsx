@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, useRef } from 'react';
+import { useState, useEffect, useCallback, useRef, useLayoutEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import { useFocusTrap } from '../hooks/useFocusTrap';
@@ -18,6 +18,17 @@ interface OnboardingProps {
 }
 
 const STORAGE_KEY = 'onboarding_completed';
+
+function findVisibleTarget(name: string) {
+  const isVisible = (target: Element) => {
+    const { width, height } = target.getBoundingClientRect();
+    return width > 0 && height > 0;
+  };
+  return (
+    Array.from(document.querySelectorAll(`[data-onboarding="${name}"]`)).find(isVisible) ??
+    Array.from(document.querySelectorAll(`[data-onboarding-fallback="${name}"]`)).find(isVisible)
+  );
+}
 
 // eslint-disable-next-line react-refresh/only-export-components
 export function useOnboarding() {
@@ -44,30 +55,48 @@ export default function Onboarding({ steps, onComplete, onSkip }: OnboardingProp
   const [targetRect, setTargetRect] = useState<DOMRect | null>(null);
   const [isVisible, setIsVisible] = useState(false);
   const tooltipRef = useRef<HTMLDivElement>(null);
+  const [tooltipHeight, setTooltipHeight] = useState(0);
+
+  useLayoutEffect(() => {
+    const tooltip = tooltipRef.current;
+    if (!tooltip) return;
+    const measure = () => setTooltipHeight(tooltip.offsetHeight);
+    measure();
+    if (typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(measure);
+    observer.observe(tooltip);
+    return () => observer.disconnect();
+  }, []);
 
   const onCompleteRef = useRef(onComplete);
   useEffect(() => {
     onCompleteRef.current = onComplete;
   }, [onComplete]);
 
-  const step = steps[currentStep];
+  const stepIndex = Math.min(currentStep, steps.length - 1);
+  const step = steps[stepIndex];
 
   useEffect(() => {
     let cancelled = false;
     let attempts = 0;
     const maxAttempts = 6;
-    const isLastStep = currentStep === steps.length - 1;
+    const isLastStep = stepIndex === steps.length - 1;
 
     setIsVisible(false);
     setTargetRect(null);
 
     const tryFind = () => {
       if (cancelled) return;
-      const target = document.querySelector(`[data-onboarding="${step.target}"]`);
+      const target = findVisibleTarget(step.target);
       if (target) {
         const rect = target.getBoundingClientRect();
         setTargetRect(rect);
-        target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        target.scrollIntoView({
+          behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches
+            ? 'instant'
+            : 'smooth',
+          block: 'nearest',
+        });
         window.setTimeout(() => {
           if (!cancelled) setIsVisible(true);
         }, 100);
@@ -90,13 +119,12 @@ export default function Onboarding({ steps, onComplete, onSkip }: OnboardingProp
       cancelled = true;
       window.clearTimeout(timer);
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [step.target]);
+  }, [step.target, stepIndex, steps.length]);
 
   // Recalculate position on resize/scroll
   useEffect(() => {
     const updatePosition = () => {
-      const target = document.querySelector(`[data-onboarding="${step.target}"]`);
+      const target = findVisibleTarget(step.target);
       if (target) {
         setTargetRect(target.getBoundingClientRect());
       }
@@ -111,16 +139,16 @@ export default function Onboarding({ steps, onComplete, onSkip }: OnboardingProp
   }, [step.target]);
 
   const handleNext = () => {
-    if (currentStep < steps.length - 1) {
-      setCurrentStep(currentStep + 1);
+    if (stepIndex < steps.length - 1) {
+      setCurrentStep(stepIndex + 1);
     } else {
       onComplete();
     }
   };
 
   const handlePrev = () => {
-    if (currentStep > 0) {
-      setCurrentStep(currentStep - 1);
+    if (stepIndex > 0) {
+      setCurrentStep(stepIndex - 1);
     }
   };
 
@@ -144,8 +172,9 @@ export default function Onboarding({ steps, onComplete, onSkip }: OnboardingProp
     if (!targetRect) return { opacity: 0 };
 
     const padding = 16;
-    const tooltipWidth = 320;
-    const tooltipHeight = tooltipRef.current?.offsetHeight || 150;
+    const viewportWidth = document.documentElement.clientWidth;
+    const viewportHeight = window.innerHeight;
+    const tooltipWidth = Math.min(360, viewportWidth - 2 * padding);
 
     let top = 0;
     let left = 0;
@@ -153,6 +182,10 @@ export default function Onboarding({ steps, onComplete, onSkip }: OnboardingProp
     switch (step.placement) {
       case 'bottom':
         top = targetRect.bottom + padding;
+        if (top + tooltipHeight > viewportHeight - padding) {
+          const above = targetRect.top - tooltipHeight - padding;
+          if (above >= padding) top = above;
+        }
         left = targetRect.left + targetRect.width / 2 - tooltipWidth / 2;
         break;
       case 'top':
@@ -170,9 +203,6 @@ export default function Onboarding({ steps, onComplete, onSkip }: OnboardingProp
     }
 
     // Keep within viewport
-    const viewportWidth = window.innerWidth;
-    const viewportHeight = window.innerHeight;
-
     if (left < padding) left = padding;
     if (left + tooltipWidth > viewportWidth - padding) {
       left = viewportWidth - tooltipWidth - padding;
@@ -187,7 +217,6 @@ export default function Onboarding({ steps, onComplete, onSkip }: OnboardingProp
       left,
       width: tooltipWidth,
       opacity: isVisible ? 1 : 0,
-      transform: isVisible ? 'scale(1)' : 'scale(0.95)',
     };
   };
 
@@ -206,7 +235,10 @@ export default function Onboarding({ steps, onComplete, onSkip }: OnboardingProp
   };
 
   return createPortal(
-    <div className="onboarding-overlay" style={{ opacity: isVisible ? 1 : 0 }}>
+    <div
+      className="onboarding-overlay"
+      style={{ opacity: isVisible ? 1 : 0, pointerEvents: isVisible ? 'auto' : 'none' }}
+    >
       {/* Spotlight */}
       <div
         className="onboarding-spotlight"
@@ -223,53 +255,67 @@ export default function Onboarding({ steps, onComplete, onSkip }: OnboardingProp
         aria-modal="true"
         aria-labelledby="onboarding-title"
         aria-describedby="onboarding-desc"
-        className={`onboarding-tooltip tooltip-${step.placement}`}
+        tabIndex={-1}
+        className="onboarding-tooltip"
         style={{
           ...getTooltipStyle(),
           pointerEvents: isVisible ? 'auto' : 'none',
         }}
       >
         {/* Progress indicator */}
-        <div className="mb-4 flex items-center gap-1.5">
+        <div className="mb-4 flex items-center gap-1.5" aria-hidden="true">
           {steps.map((s, index) => (
             <div
               key={s.target}
               className={`h-1 rounded-full transition-all duration-300 ${
-                index === currentStep
+                index === stepIndex
                   ? 'w-6 bg-accent-500'
-                  : index < currentStep
+                  : index < stepIndex
                     ? 'w-2 bg-accent-500/50'
-                    : 'w-2 bg-dark-700'
+                    : 'w-2 bg-[var(--rv-bd2)]'
               }`}
             />
           ))}
         </div>
 
         {/* Content */}
-        <h3 id="onboarding-title" className="mb-2 text-lg font-semibold text-dark-50">
+        <h3
+          id="onboarding-title"
+          className="rv-d mb-2 text-[30px] leading-none text-[var(--rv-tx)]"
+          aria-live="polite"
+        >
           {step.title}
         </h3>
-        <p id="onboarding-desc" className="mb-5 text-sm text-dark-400">
+        <p id="onboarding-desc" className="mb-5 text-sm leading-5 text-[var(--rv-tx2)]">
           {step.description}
         </p>
 
         {/* Actions */}
-        <div className="flex items-center justify-between">
+        <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-2">
           <button
+            type="button"
             onClick={handleSkip}
-            className="text-sm text-dark-500 transition-colors hover:text-dark-300"
+            className="onboarding-action min-h-11 rounded-lg px-1.5 text-sm font-semibold text-[var(--rv-tx2)] hover:text-[var(--rv-tx)]"
           >
             {t('onboarding.skip', 'Skip')}
           </button>
 
           <div className="flex gap-2">
-            {currentStep > 0 && (
-              <button onClick={handlePrev} className="btn-ghost px-3 py-1.5 text-sm">
+            {stepIndex > 0 && (
+              <button
+                type="button"
+                onClick={handlePrev}
+                className="btn btn-secondary onboarding-action"
+              >
                 {t('common.back', 'Back')}
               </button>
             )}
-            <button onClick={handleNext} className="btn-primary px-4 py-1.5 text-sm">
-              {currentStep === steps.length - 1
+            <button
+              type="button"
+              onClick={handleNext}
+              className="btn btn-primary onboarding-action"
+            >
+              {stepIndex === steps.length - 1
                 ? t('onboarding.finish', 'Finish')
                 : t('common.next', 'Next')}
             </button>

@@ -1,3 +1,7 @@
+import { useSubscriptionMirror } from '@/hooks/useSubscriptionMirror';
+import { MirrorSelector } from '@/components/connection/MirrorSelector';
+import { mirrorAppConfig } from '@/utils/subscriptionMirrors';
+import { ScopedSubscriptionView } from '@/components/subscription/manage/ScopedSubscriptionView';
 import { useEffect, useCallback, useMemo, useRef } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
@@ -10,12 +14,17 @@ import { PhoneIcon, SettingsIcon } from '@/components/icons';
 import { resolveTemplate, hasTemplates } from '../utils/templateEngine';
 import { openAppScheme } from '../utils/openAppScheme';
 import { isHappCryptolinkMode, resolveConnectionUrlForUi } from '../utils/connectionLink';
+import { richVpnImportLink } from '../utils/richVpnImportLink';
 import { useAuthStore } from '../store/auth';
 import type { AppConfig, RemnawavePlatformData } from '../types';
 import InstallationGuide from '../components/connection/InstallationGuide';
 import { Skeleton, SkeletonGroup } from '@/components/ui/skeleton';
 
 export default function Connection() {
+  return <ScopedSubscriptionView connect><OrdinaryConnection /></ScopedSubscriptionView>;
+}
+
+function OrdinaryConnection() {
   const { t, i18n } = useTranslation();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
@@ -29,21 +38,35 @@ export default function Connection() {
   hapticRef.current = hapticImpact;
 
   const {
-    data: appConfig,
+    data: canonicalAppConfig,
     isLoading,
     error,
   } = useQuery<AppConfig>({
-    queryKey: ['appConfig', subId],
+    queryKey: ['appConfig', subId, user?.id],
     queryFn: () => subscriptionApi.getAppConfig(subId),
   });
   const { data: connectionLink, isLoading: isConnectionLinkLoading } = useQuery({
-    queryKey: ['connectionLink', subId],
+    queryKey: ['connectionLink', subId, user?.id],
     queryFn: () => subscriptionApi.getConnectionLink(subId),
     retry: false,
     staleTime: 0,
   });
 
-  const qrConnectionUrl = useMemo(
+  const mirrorSelection = useSubscriptionMirror(
+    connectionLink,
+    canonicalAppConfig?.subscriptionUrl ?? null,
+    canonicalAppConfig?.hideLink,
+  );
+  const appConfig = useMemo(() => {
+    if (!canonicalAppConfig || !mirrorSelection.selectedId) return canonicalAppConfig;
+    return mirrorAppConfig(
+      canonicalAppConfig,
+      canonicalAppConfig.subscriptionUrl,
+      mirrorSelection.url,
+    );
+  }, [canonicalAppConfig, mirrorSelection.selectedId, mirrorSelection.url]);
+
+  const canonicalQrConnectionUrl = useMemo(
     () =>
       resolveConnectionUrlForUi({
         mode: connectionLink?.connect_mode,
@@ -67,6 +90,10 @@ export default function Connection() {
     ],
   );
 
+  const qrConnectionUrl = mirrorSelection.selectedId
+    ? mirrorSelection.url
+    : canonicalQrConnectionUrl;
+
   const handleGoBack = useCallback(() => {
     navigate(-1);
   }, [navigate]);
@@ -77,8 +104,9 @@ export default function Connection() {
       replace: !isTelegramWebApp,
       state: {
         url: qrConnectionUrl,
+        refreshConnection: true,
         hideLink: connectionLink?.hide_link ?? appConfig?.hideLink ?? false,
-        subscriptionId: subId,
+        subscriptionId: connectionLink?.subscription_id ?? subId,
       },
     });
   }, [
@@ -88,6 +116,7 @@ export default function Connection() {
     appConfig?.hideLink,
     isTelegramWebApp,
     subId,
+    connectionLink?.subscription_id,
   ]);
 
   useEffect(() => {
@@ -114,7 +143,9 @@ export default function Connection() {
 
   const openDeepLink = useCallback(
     (deepLink: string) => {
-      let resolved = deepLink;
+      let resolved = /^richvpn:\/\/import(?:[/?#]|$)/i.test(deepLink)
+        ? richVpnImportLink(connectionLink?.subscription_url, appConfig?.subscriptionUrl) ?? deepLink
+        : deepLink;
       if (hasTemplates(resolved)) {
         resolved = resolveUrl(resolved);
       }
@@ -154,6 +185,7 @@ export default function Connection() {
       i18n.language,
       resolveUrl,
       connectionLink?.connect_mode,
+      connectionLink?.subscription_url,
       qrConnectionUrl,
       appConfig?.subscriptionUrl,
     ],
@@ -222,6 +254,7 @@ export default function Connection() {
 
   return (
     <InstallationGuide
+      mirrorSelector={<MirrorSelector selection={mirrorSelection} />}
       appConfig={appConfig}
       onOpenDeepLink={openDeepLink}
       isTelegramWebApp={isTelegramWebApp}

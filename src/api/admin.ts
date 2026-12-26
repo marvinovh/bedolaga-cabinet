@@ -8,10 +8,20 @@ export interface AdminTicketUser {
   last_name: string | null;
 }
 
+/** Attachment sent with an admin reply (request body). */
 export interface AdminTicketMediaItem {
   type: 'photo' | 'video' | 'document';
   file_id: string;
   caption?: string | null;
+}
+
+/** Stored attachment as returned by the backend (TicketMediaItemResponse): any Telegram type. */
+export interface AdminTicketMediaItemResponse {
+  type: string;
+  file_id: string;
+  caption?: string | null;
+  /** Signed, expiring download token. */
+  token?: string | null;
 }
 
 export interface AdminTicketMessage {
@@ -22,7 +32,9 @@ export interface AdminTicketMessage {
   media_type: string | null;
   media_file_id: string | null;
   media_caption: string | null;
-  media_items?: AdminTicketMediaItem[] | null;
+  /** Signed, expiring download token for the legacy single media_file_id. */
+  media_token?: string | null;
+  media_items?: AdminTicketMediaItemResponse[] | null;
   created_at: string;
 }
 
@@ -236,6 +248,9 @@ export interface TariffStatItem {
   active_subscriptions: number;
   trial_subscriptions: number;
   purchased_today: number;
+  purchased_yesterday?: number;
+  purchased_this_week?: number;
+  purchased_this_month?: number;
   purchased_week: number;
   purchased_month: number;
 }
@@ -252,6 +267,13 @@ export interface DashboardStats {
   servers: ServerStats;
   revenue_chart: RevenueData[];
   tariff_stats?: TariffStats;
+  card_recurring_users?: number;
+  registrations?: {
+    today: number;
+    yesterday: number;
+    last_7_days: number;
+    this_month: number;
+  };
 }
 
 export interface TopReferrerItem {
@@ -332,6 +354,34 @@ export interface SystemInfo {
 }
 
 export const statsApi = {
+  getRichAppPushStatus: async (): Promise<{
+    apns_configured: boolean;
+    fcm_configured: boolean;
+    push_recipients: number;
+    push_recipients_by_platform: Record<string, number>;
+    environments: Record<string, number>;
+    android_environments: Record<string, number>;
+  }> => {
+    const response = await apiClient.get('/cabinet/admin/stats/rich-app/push-status');
+    return response.data;
+  },
+  getRichAppStats: async (): Promise<{
+    total: number;
+    platforms: Record<'ios' | 'android' | 'macos' | 'windows' | 'linux', number>;
+    push_recipients: number;
+    apns_configured: boolean;
+  }> => {
+    const response = await apiClient.get('/cabinet/admin/stats/rich-app');
+    return response.data;
+  },
+  sendRichAppPush: async (title: string, body: string, targetUserId?: number): Promise<{ total: number; sent: number; failed: number; failure_reasons: Record<string, number> }> => {
+    const response = await apiClient.post('/cabinet/admin/stats/rich-app/push', { title, body, target_user_id: targetUserId });
+    return response.data;
+  },
+  getRichAppPushHistory: async (offset = 0, targetUserId?: number, scope?: 'mass'): Promise<{ total: number; items: Array<{ id: number; created_at: string; admin_id: number | null; admin_name: string | null; target_user_id: number | null; recipient_user_ids: number[]; title: string; body: string; total: number; sent: number; failed: number }> }> => {
+    const response = await apiClient.get('/cabinet/admin/stats/rich-app/push-history', { params: { offset, limit: 20, target_user_id: targetUserId, scope } });
+    return response.data;
+  },
   // Get system info
   getSystemInfo: async (): Promise<SystemInfo> => {
     const response = await apiClient.get('/cabinet/admin/stats/system-info');

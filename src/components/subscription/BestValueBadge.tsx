@@ -7,10 +7,10 @@ import { useTranslation } from 'react-i18next';
  * выбран», success — размер скидки. Третий смысл третьим цветом, иначе рядом со
  * скидкой «−25 %» отметка читается как её продолжение.
  */
-export function BestValueBadge({ className }: { className?: string }) {
+export function BestValueBadge({ className, label }: { className?: string; label?: string }) {
   const { t } = useTranslation();
 
-  return <span className={`rv-badge ${className ?? ''}`}>{t('subscription.bestValue')}</span>;
+  return <span className={`rv-badge ${className ?? ''}`}>{label ?? t('subscription.bestValue')}</span>;
 }
 
 /** Цвет рамки выделенного периода — тот же токен, что и у отметки. */

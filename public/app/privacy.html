@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="color-scheme" content="light dark">
+    <title>Политика конфиденциальности · RichVPN Privacy Policy</title>
+    <style>
+      :root {
+        color-scheme: light dark;
+        --background: #f7f8fa;
+        --text: #171a22;
+        --secondary: #4d5665;
+        --link: #174bb9;
+        --rule: #ccd2dc;
+      }
+
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --background: #141820;
+          --text: #f0f2f8;
+          --secondary: #bac3d2;
+          --link: #a8c6ff;
+          --rule: #414b5b;
+        }
+      }
+
+      body {
+        background: var(--background);
+        color: var(--text);
+        font: 1rem / 1.65 system-ui, sans-serif;
+        margin: 0;
+      }
+
+      main {
+        box-sizing: border-box;
+        margin: auto;
+        max-width: 49rem;
+        padding: clamp(1.25rem, 5vw, 3rem);
+      }
+
+      nav { margin-bottom: 2rem; }
+      nav a + a { margin-inline-start: 1rem; }
+      a { color: var(--link); text-underline-offset: 0.15em; }
+      h1, h2 { hyphens: auto; line-height: 1.25; overflow-wrap: anywhere; }
+      h1 { font-size: clamp(1.5rem, 5vw, 2.5rem); margin: 0.25rem 0 0.75rem; }
+      h2 { font-size: 1.2rem; margin: 2rem 0 0.5rem; }
+      h2 + p, h2 + ul { margin-top: 0.5rem; }
+      p, li { overflow-wrap: anywhere; }
+      ul { padding-inline-start: 1.25rem; }
+      li + li { margin-top: 0.5rem; }
+      .brand { font-weight: 700; }
+      .updated { color: var(--secondary); }
+      article { scroll-margin-top: 1rem; }
+      article + article {
+        border-top: 1px solid var(--rule);
+        margin-top: 3rem;
+        padding-top: 2rem;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <nav aria-label="Язык / Language">
+        <a href="#ru" lang="ru">Русский</a>
+        <a href="#en" lang="en">English</a>
+      </nav>
+
+      <article id="ru" aria-labelledby="title-ru">
+<header><span class="brand">RICH VPN</span><h1 id="title-ru">Политика конфиденциальности приложения</h1><p class="updated">Обновлено <time datetime="2026-12-02">2 декабря 2026 г.</time></p><p>Эта политика описывает текущую iOS-версию RICH VPN: VPN-клиент для добавленных вами серверов и встроенный кабинет RICH VPN с добровольным входом через Telegram. Для использования собственного сервера вход в кабинет не требуется.</p></header>
+<h2>Кто отвечает за данные</h2><p>За данные сервиса RICH VPN отвечает ROGUES SYSTEMS GROUP LIMITED, компания № 17294311, Англия и Уэльс. Адрес: 66 Paul Street, London, England, EC2A 4NA. Контакт: <a href="mailto:kolosovs@richvpn.fun">kolosovs@richvpn.fun</a>. Если вы добавляете сервер другого поставщика, за обработку на этом сервере отвечает его оператор.</p>
+<h2>Какие данные используются и зачем</h2><ul>
+<li><strong>Подписки и устройства.</strong> При импорте и обновлении подписки приложение отправляет запрос на указанный вами HTTPS-адрес. Поставщик получает IP-адрес запроса, данные доступа из ссылки, версию приложения, модель устройства, версию iOS и случайный стабильный идентификатор устройства, отдельный для каждого сервера подписок (HTTPS origin). Эти сведения нужны для загрузки совместимых конфигураций, выдачи доступа и применения лимита устройств. Идентификатор не является рекламным ID.</li>
+<li><strong>VPN-соединение.</strong> Выбранный сервер обрабатывает исходный IP-адрес, технические данные соединения и направляемый через него трафик для передачи данных. Сервис RICH VPN учитывает суммарный расход трафика для отображения остатка и применения квоты. Мы не храним историю сайтов, посещённых через VPN, и содержимое VPN-трафика. Для стороннего сервера правила журналирования и хранения определяет его оператор.</li>
+<li><strong>Кабинет RICH VPN.</strong> При добровольном входе через Telegram обрабатываются Telegram ID и доступные данные профиля (имя, фамилия, username), ID аккаунта, язык, а также email, если он уже указан в аккаунте. Кабинет получает сведения о тарифах, сроках и статусах подписок, квотах и суммарном расходе трафика, устройствах и заданных вами названиях, балансе и реферальных начислениях. Служебные токены используются для авторизации и продления сессии. Цели — подтвердить владельца аккаунта, показать и обслуживать подписки, управлять устройствами, применять лимиты и показывать баланс и реферальную программу. Ссылка RICH VPN может направляться в API кабинета для получения ограниченной информации о соответствующей подписке.</li>
+<li><strong>DNS и проверки связи.</strong> DNS-запросы получает выбранный резолвер; если DNS не указан в профиле, используется Cloudflare. Проверки подключения при запуске VPN и диагностика могут обращаться к Cloudflare. Получателю доступны IP-адрес запроса и технические сведения соединения; DNS-резолвер также обрабатывает запрашиваемые домены. Цели — разрешение имён, проверка доступности маршрута, задержки и внешнего IP. Правила прямого подключения могут направлять выбранный трафик вне VPN.</li>
+<li><strong>Поддержка.</strong> Мы используем добровольно отправленные контакты, текст сообщения, вложения и диагностику для ответа и устранения проблемы. Сообщения публичной формы поддержки доставляются сотруднику через Telegram. Не отправляйте пароли и лишние чувствительные данные.</li>
+</ul><p>В iOS-приложении нет рекламных или аналитических трекеров. Мы не продаём персональные данные и не используем данные приложения для рекламы, профилирования или отслеживания.</p>
+<h2>Что хранится на устройстве</h2><p>Конфигурации, реквизиты серверов, ссылки подписок и токены сессии кабинета хранятся в Связке ключей iOS (Keychain). VPN-расширение получает необходимые параметры через общую группу Keychain. Случайное исходное значение для идентификатора устройства хранится локально в настройках приложения. Технический журнал хранится локально и не загружается автоматически; его можно экспортировать по своему действию. Сканирование QR-кодов выполняется на устройстве; камера используется при открытии сканера. Face ID, Touch ID или код устройства могут защищать интерфейс сохранённых настроек.</p>
+<h2>Кому передаются данные и где они хранятся</h2><p>Получатели зависят от выбранных функций: VPN- и подписочный провайдеры обеспечивают подключение и доступ; DNS-провайдеры разрешают имена; Cloudflare обрабатывает запросы проверок связи; Telegram обеспечивает выбранный вход и доставку обращений. Уполномоченные сотрудники, поставщики хостинга и резервного копирования получают доступ в объёме, необходимом для работы сервиса. Собственные аккаунтные данные RICH VPN и резервные копии базы хранятся в <strong>Германии</strong>. Компания-оператор учреждена в Великобритании. Обработка VPN-трафика происходит в стране выбранного сервера; размещение и сроки хранения у стороннего VPN/подписочного провайдера определяются этим провайдером.</p><p>Telegram, Cloudflare и другие внешние поставщики могут обрабатывать данные за пределами ЕЭЗ по собственным политикам: <a href="https://telegram.org/privacy">Telegram</a>, <a href="https://www.cloudflare.com/privacypolicy/">Cloudflare</a>. Сведения о международных передачах, правовых основаниях, получателях и гарантиях приведены в <a href="https://richvpn.fun/privacy/">общей политике RICH VPN</a>; конкретные направления и применимые гарантии можно уточнить по указанному email. Предоставление данных также возможно, когда этого требует применимое право.</p>
+<h2>Сроки хранения и ваши права</h2><p>Локальные профили хранятся, пока вы сохраняете их в приложении. Вы можете отключить VPN, удалить отдельный профиль или выбрать «Настройки → Удалить локальные данные» для удаления сохранённых конфигураций, подписок и системного VPN-профиля и выхода из кабинета. Это не удаляет аккаунт и записи на сервере. Аккаунтные данные нужны на время предоставления услуги; после закрытия учитываются незавершённые расчёты, споры и обязательные сроки хранения. Технические серверные журналы и резервные копии ограничиваются их ротацией. Подробные критерии приведены в общей политике.</p><p>Для доступа, исправления, удаления, ограничения обработки, переноса данных, возражения или отзыва согласия, где применимо, пишите на <a href="mailto:kolosovs@richvpn.fun">kolosovs@richvpn.fun</a> или через <a href="https://richvpn.fun/support/">поддержку RICH VPN</a>. Запрос о данных стороннего сервера направляйте его оператору. Общая политика описывает сроки ответа, применимые исключения и право на жалобу. Изменения публикуются на этой странице с новой датой.</p>
+</article>
+
+      <article id="en" lang="en" aria-labelledby="title-en">
+<header><span class="brand">RICH VPN</span><h1 id="title-en">App Privacy Policy</h1><p class="updated">Updated <time datetime="2026-12-02">December 2, 2026</time></p><p>This policy describes the current iOS version of RICH VPN: a VPN client for servers you add and an integrated RICH VPN account with optional Telegram sign-in. Signing in to the account is not required to use your own server.</p></header>
+<h2>Who is responsible</h2><p>ROGUES SYSTEMS GROUP LIMITED is responsible for RICH VPN service data. Registered in England and Wales, company number 17294311. Address: 66 Paul Street, London, England, EC2A 4NA. Contact: <a href="mailto:kolosovs@richvpn.fun">kolosovs@richvpn.fun</a>. If you add another provider’s server, that operator is responsible for processing on its server.</p>
+<h2>What data is used and why</h2><ul>
+<li><strong>Subscriptions and devices.</strong> When importing or refreshing a subscription, the app requests the HTTPS address you supply. The provider receives the request IP address, access credentials included in the link, app version, device model, iOS version, and a stable randomly generated device identifier scoped to each subscription server (HTTPS origin). This information is used to retrieve compatible configurations, provide access and enforce device limits. The identifier is not an advertising ID.</li>
+<li><strong>VPN connections.</strong> Your selected server processes your source IP address, technical connection data and the traffic routed through it to transmit your data. The RICH VPN service maintains aggregate traffic usage to show remaining allowance and enforce quotas. We do not retain the history of websites visited through the VPN or VPN traffic contents. A third-party server operator sets its own logging and retention rules.</li>
+<li><strong>RICH VPN account.</strong> Optional Telegram sign-in processes your Telegram ID and available profile details (first name, last name, username), account ID, language, and email if already associated with the account. The account feature retrieves plans, subscription expiry and status, quotas and aggregate traffic usage, devices and names you assign, balance and referral rewards. Session tokens authenticate you and renew the session. These data are used to verify account ownership, display and administer subscriptions, manage devices, enforce limits and display your balance and referral programme. A RICH VPN subscription link may be sent to the account API to obtain limited information about that subscription.</li>
+<li><strong>DNS and connectivity checks.</strong> Your selected resolver receives DNS queries; Cloudflare is used if the profile does not specify DNS. VPN startup connectivity checks and diagnostics may contact Cloudflare. The recipient receives the request IP address and technical connection data; DNS resolvers also process queried domain names. These requests resolve names and check route availability, latency and external IP. Direct routing rules can send selected traffic outside the VPN.</li>
+<li><strong>Support.</strong> We use the contact details, messages, attachments and diagnostics you voluntarily submit to respond and troubleshoot. Messages submitted through the public support form are delivered to staff through Telegram. Do not send passwords or unnecessary sensitive information.</li>
+</ul><p>The iOS app has no advertising or analytics trackers. We do not sell personal data or use app data for advertising, profiling or tracking.</p>
+<h2>What is stored on your device</h2><p>Configurations, server credentials, subscription URLs and account session tokens are stored in iOS Keychain. The VPN extension receives necessary connection parameters through a shared Keychain group. The random seed used to derive the device identifier is stored locally in app preferences. Technical logs stay on the device and are not uploaded automatically; you can choose to export them. QR scanning takes place on the device; the camera is used when you open the scanner. Face ID, Touch ID or the device passcode can protect access to the saved settings interface.</p>
+<h2>Who receives data and where it is stored</h2><p>Recipients depend on the features you choose: VPN and subscription providers deliver connectivity and access; DNS providers resolve names; Cloudflare processes connectivity-check requests; Telegram provides optional sign-in and support delivery. Authorised staff, hosting and backup providers have access as needed to operate the service. RICH VPN account records and database backups are stored in <strong>Germany</strong>. The controller is established in the United Kingdom. VPN traffic is processed in the selected server’s country; a third-party VPN or subscription provider determines its own storage location and retention.</p><p>Telegram, Cloudflare and other external providers may process data outside the EEA under their own policies: <a href="https://telegram.org/privacy">Telegram</a>, <a href="https://www.cloudflare.com/privacypolicy/">Cloudflare</a>. The <a href="https://richvpn.fun/en/privacy/">general RICH VPN privacy policy</a> describes international transfers, legal bases, recipients and safeguards. Contact the email above for specific destinations and applicable safeguards. Data may also be disclosed where applicable law requires it.</p>
+<h2>Retention and your rights</h2><p>Local profiles remain until you remove them. You can disconnect the VPN, delete an individual profile or use Settings → Delete local data to remove saved configurations, subscriptions and the system VPN profile and sign out of the account. This does not delete your account or server-side records. Account records are needed while providing the service; after closure, outstanding payments, disputes and mandatory retention requirements are considered. Technical server logs and backups are subject to rotation. The general policy gives detailed retention criteria.</p><p>For access, correction, erasure, restriction, portability, objections or withdrawal of consent where applicable, contact <a href="mailto:kolosovs@richvpn.fun">kolosovs@richvpn.fun</a> or <a href="https://richvpn.fun/en/support/">RICH VPN support</a>. Contact the relevant operator about third-party server data. The general policy describes response times, applicable exceptions and complaint rights. Changes are published on this page with an updated date.</p>
+</article>
+    </main>
+  </body>
+</html>

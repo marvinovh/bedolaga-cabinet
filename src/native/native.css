@@ -1,0 +1,87 @@
+/* The original cabinet pages own their typography, cards and chapter spacing.
+   Only app chrome and the native scroll container differ from the website. */
+html,body,#root { min-height:100%; margin:0; background:transparent !important; }
+html { -webkit-text-size-adjust:100%; }
+body { overflow-x:hidden; }
+.native-page { max-width:1100px; margin:0 auto; padding:20px 16px 28px; }
+.native-back { min-height:44px; margin-bottom:12px; color:var(--rv-acc); font-weight:700; }
+.native-profile-actions { display:grid; gap:12px; margin-top:28px; padding-top:24px; border-top:2px solid var(--rv-bd2); }
+.native-loading { min-height:200px; display:grid; place-items:center; }
+.native-loading i { width:26px;height:26px;border:3px solid var(--rv-bd2,#333);border-top-color:var(--rv-acc,#DAFC60);border-radius:50%;animation:native-spin .8s linear infinite; }
+.native-error { padding:24px;display:grid;gap:20px; }
+@keyframes native-spin { to {transform:rotate(360deg)} }
+@media (min-width:768px) { .native-page {padding:28px;} }
+@media (prefers-reduced-motion:reduce) { .native-loading i {animation:none;} }
+.native-settings {display:grid;gap:0;width:100%;min-width:0;}
+.native-settings-full {max-width:none;}
+.native-subscriptions-heading {
+  width: 100%;
+  min-width: 0;
+  container-type: inline-size;
+}
+.native-subscriptions-title {
+  display: flex;
+  align-items: center;
+  gap: .22em;
+  white-space: nowrap;
+  font-size: min(56px, 13.4cqw);
+  line-height: 1;
+  letter-spacing: -.02em;
+}
+.native-subscriptions-title:lang(en) { font-size: min(56px, 13.5cqw); }
+.native-subscriptions-title .rv-pill {flex-shrink:0;}
+.native-setting-row {display:flex;align-items:center;justify-content:space-between;gap:20px;padding:20px 0;border-top:2px solid var(--rv-bd);}
+.native-setting-row.block {display:block;}
+.native-setting-tools {display:grid;margin-bottom:12px;}
+.native-setting-link {min-height:48px;display:flex;align-items:center;justify-content:space-between;gap:12px;text-align:left;color:var(--rv-tx);font-weight:600;}
+.native-setting-link svg {flex-shrink:0;color:var(--rv-tx3);}
+.native-appearance {display:flex;max-width:100%;flex-wrap:wrap;}
+.native-connection-hint {margin:16px;padding:18px;border:2px solid var(--rv-bd2);border-radius:22px;background:var(--rv-s1);color:var(--rv-tx);}
+.native-connection-hint p {margin-bottom:14px;color:var(--rv-tx3);font-size:14px;}
+
+.native-settings > .native-setting-row:first-child { border-top: 0; }
+.native-setting-link-label { display: flex; align-items: center; gap: 12px; }
+.native-setting-icon { width: 22px; height: 22px; object-fit: contain; }
+.native-update-row { flex-wrap: nowrap; gap: 12px; }
+.native-update-select { flex-shrink: 0; max-width: 118px; margin-inline-start: auto; }
+
+.native-app-profile .rv-profile-footer {
+  border-top: 0;
+  border-bottom: 0;
+  padding: 0;
+}
+.native-setting-row > div > p:first-child { gap: 12px; }
+.native-setting-row > div > p:first-child > svg {
+  width: 22px;
+  height: 22px;
+  flex-shrink: 0;
+}
+
+
+.native-app-profile.rv-profile-editorial { gap: 4px; }
+.native-app-profile .rv-profile-body { gap: 16px; }
+.native-app-profile .rv-profile-chapters:empty { display: none; }
+.native-setting-icon-row {
+  min-height: 48px;
+  padding: 0;
+  border-top: 0;
+}
+.native-setting-icon-row > div > p:first-child { font-weight: 600; }
+.native-setting-icon-row + .native-setting-tools { margin-bottom: 12px; }
+
+
+.native-app-profile + .native-settings {
+  margin-top: 16px;
+  border-top: 2px solid var(--rv-bd2);
+  padding-top: 16px;
+}
+
+/* Native settings must render before cabinet authentication/theme requests finish. */
+.native-settings {color:var(--rv-tx,#f2f0e8);color-scheme:dark;}
+.native-settings .text-dark-100,.native-settings .native-setting-link {color:var(--rv-tx,#f2f0e8)!important;}
+.native-settings .text-dark-400 {color:var(--rv-tx3,#9c9b93)!important;}
+.native-settings .native-setting-row {padding:20px 0;min-height:0;border-color:var(--rv-bd,#2a2a2a);}
+.native-settings .native-setting-row p {margin-top:0;margin-bottom:0;}
+.native-settings .native-setting-row p + p {margin-top:4px;}
+.native-settings select {color:var(--rv-tx,#f2f0e8);background:var(--rv-s2,#222);border:2px solid var(--rv-bd2,#3d3d3a);border-radius:14px;}
+.light .native-settings {color-scheme:light;}

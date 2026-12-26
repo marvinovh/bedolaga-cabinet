@@ -6,6 +6,7 @@ export interface TopUpPendingInfo {
   method_id: string;
   method_name: string;
   payment_id: string;
+  return_to?: string;
   created_at: number; // Date.now()
 }
 
@@ -46,6 +47,7 @@ export function loadTopUpPendingInfo(): TopUpPendingInfo | null {
       method_name: parsed.method_name as string,
       payment_id: parsed.payment_id as string,
       created_at: parsed.created_at as number,
+      return_to: typeof parsed.return_to === 'string' ? parsed.return_to : undefined,
     };
   } catch {
     return null;

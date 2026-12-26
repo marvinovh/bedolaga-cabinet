@@ -17,6 +17,50 @@ import { BackIcon, BookOpenIcon, QrCodeIcon } from '@/components/icons';
 import { QRCodeSVG } from 'qrcode.react';
 import { Link } from 'react-router';
 
+
+const richBetaCopy = {
+  "ru": {
+    "badge": "Бета",
+    "title": "RICH VPN в бета-тестировании",
+    "note": "В приложении пока могут встречаться ошибки.",
+    "android": "Если что-то не так, откройте «Профиль → Сообщить о баге» и заполните форму.",
+    "desktop": "Если что-то не так, откройте «Профиль → Поддержка». Приложение откроет страницу поддержки.",
+    "support": "Открыть поддержку"
+  },
+  "en": {
+    "badge": "Beta",
+    "title": "RICH VPN is in beta",
+    "note": "You may run into bugs while using the app.",
+    "android": "To report an issue, go to Profile → Report a bug and fill out the form.",
+    "desktop": "To report an issue, choose Profile → Support. The app will open the support page.",
+    "support": "Open support"
+  }
+} as const;
+function isRichBetaApp(app: RemnawaveAppClient | null | undefined, platform: string | undefined) {
+  return app?.name.trim().toUpperCase() === 'RICH VPN'
+    && (platform === 'android' || platform === 'macos' || platform === 'windows');
+}
+function betaBadgeStyle(light: boolean) {
+  return { flexShrink: 0, padding: '2px 6px', borderRadius: 999, fontSize: 10, lineHeight: '14px',
+    fontWeight: 800, whiteSpace: 'nowrap' as const, border: '1px solid '+(light?'#9eac65':'rgba(191,247,55,.30)'),
+    color: light?'#425000':'#e4fa9f', background: light?'#eef3d8':'rgba(191,247,55,.10)' };
+}
+function BetaNotice({ beta, platform, light }: {
+  beta: (typeof richBetaCopy)[keyof typeof richBetaCopy]; platform: string | undefined; light: boolean;
+}) {
+  return <aside style={{ display: 'flex', gap: 10, alignItems: 'flex-start', borderRadius: 12, padding: '11px 13px',
+    border: '1px solid '+(light?'#c9d2a4':'rgba(191,247,55,.22)'), background: light?'#f2f5e6':'rgba(191,247,55,.06)',
+    color: light?'#283008':'#e8f7bc', fontSize: 13, lineHeight: 1.5, overflowWrap: 'anywhere' }}>
+    <span aria-hidden="true" style={{fontSize:18,lineHeight:'20px'}}>ⓘ</span>
+    <div style={{minWidth:0}}>
+      <strong style={{display:'block',fontSize:14}}>{beta.title}</strong>
+      <p style={{margin:'3px 0 0',color:light?'#465124':'#d2d3cb'}}>{beta.note} {platform==='android'?beta.android:beta.desktop}</p>
+      {platform!=='android'&&<a href="https://web.richvpn.fun/support" target="_blank" rel="noopener noreferrer"
+        referrerPolicy="no-referrer" style={{display:'inline-block',marginTop:4,textDecoration:'underline',color:'inherit'}}>{beta.support}</a>}
+    </div>
+  </aside>;
+}
+
 const platformOrder = ['ios', 'android', 'windows', 'macos', 'linux', 'androidTV', 'appleTV'];
 
 function detectPlatform(): string | null {
@@ -51,6 +95,7 @@ function isHappApp(app: RemnawaveAppClient | null): boolean {
 }
 
 interface Props {
+  mirrorSelector?: React.ReactNode;
   appConfig: AppConfig;
   onOpenDeepLink: (url: string) => void;
   isTelegramWebApp: boolean;
@@ -61,6 +106,7 @@ interface Props {
 
 export default function InstallationGuide({
   appConfig,
+  mirrorSelector,
   onOpenDeepLink,
   isTelegramWebApp,
   onGoBack,
@@ -74,7 +120,14 @@ export default function InstallationGuide({
   const isMobile = typeof window !== 'undefined' && window.innerWidth < 768;
 
   const [activePlatformKey, setActivePlatformKey] = useState<string | null>(null);
-  const [selectedApp, setSelectedApp] = useState<RemnawaveAppClient | null>(null);
+  const [selectedAppChoice, setSelectedApp] = useState<RemnawaveAppClient | null>(null);
+
+  const currentApps = activePlatformKey ? appConfig.platforms[activePlatformKey]?.apps : undefined;
+  const selectedApp =
+    currentApps?.find((app) => app.name === selectedAppChoice?.name) ??
+    currentApps?.find((app) => app.featured) ??
+    currentApps?.[0] ??
+    null;
 
   const getLocalizedText = useCallback(
     (text: LocalizedText | undefined): string => {
@@ -173,6 +226,8 @@ export default function InstallationGuide({
     ? (appConfig.platforms[currentPlatformKey] as RemnawavePlatformData | undefined)
     : undefined;
   const currentPlatformApps = currentPlatformData?.apps || [];
+  const beta = richBetaCopy[(i18n.language || "en").toLowerCase().startsWith("ru") ? "ru" : "en"];
+  const betaSelected = isRichBetaApp(selectedApp, currentPlatformKey);
 
   // Platform display name
   const getPlatformDisplayName = useCallback(
@@ -236,6 +291,7 @@ export default function InstallationGuide({
         <h2 className="rv-d min-w-0 flex-1 text-[30px] text-dark-100">
           {getBaseTranslation('installationGuideHeader', 'subscription.connection.title')}
         </h2>
+        {mirrorSelector}
         {appConfig.subscriptionUrl && onOpenQR && (
           <button
             onClick={() => onOpenQR()}
@@ -261,6 +317,7 @@ export default function InstallationGuide({
                   const data = appConfig.platforms[p] as RemnawavePlatformData | undefined;
                   if (data?.apps?.length) {
                     const app =
+                      data.apps.find((a) => a.name === 'RICH VPN') ||
                       data.apps.find((a) => a.name === selectedApp?.name) ||
                       data.apps.find((a) => a.featured) ||
                       data.apps[0];
@@ -281,7 +338,7 @@ export default function InstallationGuide({
       )}
 
       {/* App chips */}
-      {currentPlatformApps.length > 1 && (
+      {(currentPlatformApps.length > 1 || currentPlatformApps.some((app) => isRichBetaApp(app, currentPlatformKey))) && (
         <div className="flex flex-wrap gap-2">
           {currentPlatformApps.map((app, idx) => {
             const isSelected = selectedApp?.name === app.name;
@@ -289,6 +346,7 @@ export default function InstallationGuide({
             return (
               <button
                 key={app.name + idx}
+                aria-pressed={isSelected}
                 onClick={() => setSelectedApp(app)}
                 className={`relative flex min-h-[44px] min-w-[calc(50%-0.25rem)] items-center gap-2 overflow-hidden rounded-[12px] border-2 px-4 text-[15px] font-bold transition-colors ${
                   isSelected
@@ -298,6 +356,7 @@ export default function InstallationGuide({
               >
                 {app.featured && <span className="h-2 w-2 shrink-0 rounded-full bg-warning-400" />}
                 <span className="relative z-10 truncate">{app.name}</span>
+                {isRichBetaApp(app, currentPlatformKey) && <span style={betaBadgeStyle(isLight)}>{beta.badge}</span>}
                 {appIconSvg && (
                   <div
                     className="ml-auto h-7 w-7 shrink-0 opacity-30 [&>svg]:h-full [&>svg]:w-full"
@@ -323,6 +382,9 @@ export default function InstallationGuide({
         </a>
       )}
 
+      <div aria-live="polite" aria-atomic="true" hidden={!betaSelected}>
+        {betaSelected && <BetaNotice beta={beta} platform={currentPlatformKey} light={isLight} />}
+      </div>
       {/* Blocks rendered in the panel's active style. For the Happ Android TV
           app the TV connect widget is injected into a step (customNode), so it
           adapts to that style instead of breaking it. */}

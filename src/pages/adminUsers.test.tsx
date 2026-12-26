@@ -145,6 +145,24 @@ async function renderPage(initial = '/admin/users') {
 }
 
 describe('AdminUsers', () => {
+  it('показывает любимую локацию и отличает реальные ноль часов от отсутствия данных', async () => {
+    getUsers.mockResolvedValue(page([
+      user(1, { rich_app_usage_seconds: 9000, rich_app_favorite_location: 'Тестовая локация' }),
+      user(2, { rich_app_usage_seconds: 0 }),
+      user(3, { rich_app_usage_seconds: null, rich_app_favorite_location: null }),
+    ], 3));
+    await renderPage('/admin/users?richAppHours=0%3A15.5&sort=appHours&dir=asc');
+    await waitFor(() => expect(getUsers).toHaveBeenLastCalledWith(expect.objectContaining({
+      rich_app_hours_min: 0, rich_app_hours_max: 15.5,
+      sort_by: 'rich_app_usage', sort_order: 'asc',
+    })));
+    expect((await screen.findAllByText('Тестовая локация')).length).toBe(2);
+    expect(screen.getAllByText('admin.users.appUsage.noData')).toHaveLength(2);
+    const { formatAppHours } = await import('@/components/admin/users/UserAppUsage');
+    expect(formatAppHours(0, 'ru')).toBe('0');
+    expect(formatAppHours(9000, 'ru')).toBe('2,5');
+  });
+
   it('состояние приходит из адреса и уходит в запрос', async () => {
     getUsers.mockResolvedValue(page([user(1)], 1));
     await renderPage('/admin/users?q=%40olga&sub=expired&sort=balance');

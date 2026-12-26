@@ -1,3 +1,4 @@
+import { isNativeCabinet } from '../native/bridge';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
@@ -10,6 +11,8 @@ import { copyToClipboard } from '../utils/clipboard';
 import { brandingApi } from '../api/branding';
 import { partnerApi } from '../api/partners';
 import { withdrawalApi } from '../api/withdrawals';
+import { getLocalizedApiErrorMessage } from '../utils/api-error-display';
+import { refreshAfterWithdrawalChange } from '../utils/withdrawalRefresh';
 import { CampaignCard } from '../components/partner/CampaignCard';
 import { useCurrency } from '../hooks/useCurrency';
 import { StatCard } from '@/components/stats';
@@ -550,7 +553,7 @@ export default function Referral() {
   // Withdrawal is available to any referrer: the backend endpoints
   // (/cabinet/referral/withdrawal/*) do not require partner_status, so the
   // section is gated only by the admin visibility flag.
-  const withdrawalVisible = terms?.partner_section_visible !== false;
+  const withdrawalVisible = !isNativeCabinet() && terms?.partner_section_visible !== false;
 
   const {
     data: withdrawalBalance,
@@ -590,10 +593,8 @@ export default function Referral() {
   // Withdrawal cancel mutation
   const cancelWithdrawalMutation = useMutation({
     mutationFn: withdrawalApi.cancel,
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['withdrawal-balance'] });
-      queryClient.invalidateQueries({ queryKey: ['withdrawal-history'] });
-    },
+    // The held amount returns to the balance.
+    onSuccess: () => refreshAfterWithdrawalChange(queryClient),
   });
 
   const isLevelsScheme = terms?.scheme === 'levels';
@@ -765,21 +766,10 @@ export default function Referral() {
       <div className="order-1 space-y-3 lg:order-none lg:grid lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)] lg:items-stretch lg:gap-5 lg:space-y-0">
         {/* Лаймовая шапка партнёрки (макет «09 · Друзья») */}
         <section className="rv-card-acc rv-topo -mx-4 -mt-4 px-4 pb-0 pt-5 lg:mx-0 lg:mt-0 lg:h-full lg:rounded-[26px] lg:px-9 lg:pb-8 lg:pt-9">
-          <div className="flex justify-end lg:hidden">
-            <span className="rv-badge">{t('rv.ref.badge')}</span>
-          </div>
-          <p className="rv-kicker hidden lg:flex">{t('rv.ref.badge')}</p>
-          {/* Телефон (макет 09): таблетка на первом слове; компьютер (18) — на «вместе» */}
-          <h1 className="rv-d mt-2 text-[52px] !text-[#111] lg:hidden">
+          <h1 className="rv-d text-[52px] !text-[#111] lg:text-[80px]">
             <span className="rv-pill rv-pill-ink inline-block">{t('rv.ref.title1')}</span>
             <br />
             {t('rv.ref.title2')}
-          </h1>
-          <h1 className="rv-d mt-5 hidden text-[80px] !text-[#111] lg:block">
-            {t('rv.ref.title1')}
-            <br />
-            <span className="rv-pill rv-pill-ink inline-block">{t('rv.ref.titleD1')}</span>{' '}
-            {t('rv.ref.titleD2')}
           </h1>
           <p className="mt-3 max-w-xl text-base leading-snug lg:mt-6 lg:text-[18px]">
             {isLevelsScheme ? t('rv.ref.heroLevels') : t('rv.ref.heroText')}
@@ -800,7 +790,11 @@ export default function Referral() {
               </div>
               <div className="mt-1 text-xs lg:text-[13px]">
                 <span className="lg:hidden">
-                  {isTiersScheme ? t('referral.stats.yourLevel') : t('rv.ref.yourPercent')}
+                  {isTiersScheme
+                    ? t('referral.stats.yourLevel')
+                    : isLevelsScheme
+                      ? t('referral.stats.chainDepth')
+                      : t('rv.ref.yourPercent')}
                 </span>
                 <span className="hidden lg:inline">
                   {isTiersScheme
@@ -1082,6 +1076,12 @@ export default function Referral() {
                       </div>
                     ))}
                   </div>
+                  {((withdrawalBalance.pending_held ?? 0) > 0 || (withdrawalBalance.maturing_kopeks ?? 0) > 0) && (
+                    <div className="mt-3 space-y-1 text-sm text-dark-400">
+                      {(withdrawalBalance.pending_held ?? 0) > 0 && <p>{t('referral.withdrawal.pendingHeld',{amount:formatWithCurrency((withdrawalBalance.pending_held ?? 0)/100)})}</p>}
+                      {(withdrawalBalance.maturing_kopeks ?? 0) > 0 && <p>{t('referral.withdrawal.maturing',{amount:formatWithCurrency((withdrawalBalance.maturing_kopeks ?? 0)/100),days:withdrawalBalance.earning_hold_days ?? 0})}</p>}
+                    </div>
+                  )}
                   {!withdrawalBalance.can_request && withdrawalBalance.cannot_request_reason && (
                     <p className="mt-3 hidden text-sm text-dark-400 lg:block">
                       {withdrawalBalance.cannot_request_reason}
@@ -1095,6 +1095,7 @@ export default function Referral() {
                 <h2 className="rv-d mb-4 text-[30px] text-dark-100">
                   {t('referral.withdrawal.history')}
                 </h2>
+                {cancelWithdrawalMutation.isError && <p role="alert" className="mb-3 text-sm text-error-400">{getLocalizedApiErrorMessage(cancelWithdrawalMutation.error,t('referral.withdrawal.cancelError'),t)}</p>}
                 {withdrawalHistory?.items && withdrawalHistory.items.length > 0 ? (
                   <div className="space-y-3">
                     {withdrawalHistory.items.map((item) => (
@@ -1114,6 +1115,8 @@ export default function Referral() {
                             >
                               {t(`referral.withdrawal.status.${item.status}`, item.status)}
                             </span>
+                            {item.status === 'pending' && item.is_amount_held && <span className="whitespace-nowrap text-xs text-dark-400">{t('referral.withdrawal.amountHeld')}</span>}
+                            {(item.status === 'rejected' || item.status === 'cancelled') && item.is_hold_released && <span className="whitespace-nowrap text-xs text-dark-400">{t('referral.withdrawal.holdReleased')}</span>}
                           </div>
                           <div className="mt-0.5 text-xs text-dark-500">
                             {new Date(item.created_at).toLocaleDateString(i18n.language)}
@@ -1362,11 +1365,10 @@ export default function Referral() {
         {/* ==================== Partner Application Section ==================== */}
 
         {/* Status: none — Become a Partner CTA */}
-        {terms?.partner_section_visible !== false && showApplySection && (
+        {!isNativeCabinet() && terms?.partner_section_visible !== false && showApplySection && (
           <section className="bento-card rv-card-ink rv-topo !p-6 lg:flex lg:items-center lg:gap-8 lg:!px-8">
             <div className="min-w-0 flex-1">
-              <p className="rv-kicker">{t('rv.ref.forBloggers')}</p>
-              <h2 className="rv-d mt-3 text-[44px] text-[#F2F0E8]">
+              <h2 className="rv-d text-[44px] text-[#F2F0E8]">
                 {t('rv.ref.becomeA')}{' '}
                 <span className="rv-pill inline-block">{t('rv.ref.becomeB')}</span>
               </h2>

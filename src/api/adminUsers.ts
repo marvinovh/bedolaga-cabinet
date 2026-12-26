@@ -11,6 +11,10 @@ export interface TrafficPurchaseInfo {
 
 export interface UserSubscriptionInfo {
   id: number;
+  individual_server_request_id?: number | null;
+  subscription_termination_status?: 'pending' | 'cancelled' | null;
+  can_terminate_subscription?: boolean;
+  can_delete_subscription?: boolean;
   /** Panel identity of this subscription; older backends may omit it. */
   remnawave_id?: number | null;
   status: string;
@@ -31,6 +35,13 @@ export interface UserSubscriptionInfo {
   grace_until?: string | null;
   purchased_traffic_gb: number;
   traffic_purchases: TrafficPurchaseInfo[];
+  /**
+   * Кто ведёт трафик. managed — бот: traffic_used_gb уже посчитан учётом
+   * (лимит − остаток), счётчик панели с ним не совпадает. Нет поля — legacy.
+   */
+  traffic_accounting_mode?: 'legacy' | 'managed';
+  traffic_remaining_gb?: number | null;
+  next_traffic_refresh_at?: string | null;
 }
 
 export interface UserPromoGroupInfo {
@@ -90,6 +101,9 @@ export interface UserListItem {
   restriction_topup: boolean;
   restriction_subscription: boolean;
   subscriptions?: UserListItemSubscription[];
+  /** Суммарная длительность VPN-сессий в RICH VPN App; null — статистики нет. */
+  rich_app_usage_seconds?: number | null;
+  rich_app_favorite_location?: string | null;
 }
 
 export interface UsersListResponse {
@@ -108,6 +122,32 @@ export interface UserTransactionItem {
   payment_method: string | null;
   is_completed: boolean;
   created_at: string;
+  /** Set when an admin disputed this payment; referral commissions from it are reversed. */
+  disputed_at?: string | null;
+  dispute_reason?: string | null;
+}
+
+export interface DisputeTransactionResponse {
+  success: boolean;
+  transaction_id: number;
+  disputed_at: string;
+  already_disputed: boolean;
+  earnings_reversed: number;
+  reversed_kopeks: number;
+  debited_kopeks: number;
+  shortfall_kopeks: number;
+}
+
+/** Only an external payment can be disputed: a top-up or a direct provider subscription payment. */
+export function isDisputableTransaction(tx: UserTransactionItem): boolean {
+  if (tx.disputed_at) return false;
+  if (tx.type === 'deposit') return true;
+  return (
+    tx.type === 'subscription_payment' &&
+    !!tx.payment_method &&
+    tx.payment_method !== 'balance' &&
+    tx.payment_method !== 'manual'
+  );
 }
 
 export interface UserReferralInfo {
@@ -132,6 +172,8 @@ export interface UserDetailResponse {
   balance_rubles: number;
   email: string | null;
   email_verified: boolean;
+  /** Ownership of the address is confirmed; `email_verified` only means it can sign in. */
+  email_proven?: boolean;
   created_at: string;
   updated_at: string | null;
   last_activity: string | null;
@@ -304,6 +346,8 @@ export interface SyncFromPanelResponse {
   panel_user: PanelUserInfo | null;
   changes: Record<string, unknown>;
   errors: string[];
+  /** The panel account was found only by an email the user has not confirmed. */
+  matched_by_unconfirmed_email?: boolean;
 }
 
 export interface SyncToPanelResponse {
@@ -329,6 +373,8 @@ export interface PanelSyncStatusResponse {
   bot_device_limit: number;
   bot_squads: string[];
   panel_found: boolean;
+  /** The panel account was found only by an email the user has not confirmed. */
+  matched_by_unconfirmed_email?: boolean;
   panel_status: string | null;
   panel_expire_at: string | null;
   panel_traffic_limit_gb: number;
@@ -414,6 +460,8 @@ export interface SyncFromPanelRequest {
   update_subscription?: boolean;
   update_traffic?: boolean;
   create_if_missing?: boolean;
+  /** Bind a panel account found only by an email the user has not confirmed. */
+  allow_unconfirmed_email?: boolean;
 }
 
 export interface SyncToPanelRequest {
@@ -458,6 +506,8 @@ export interface UsersListParams {
   offset?: number;
   limit?: number;
   search?: string;
+  rich_app_hours_max?: number;
+  rich_app_hours_min?: number;
   email?: string;
   status?: 'active' | 'blocked' | 'deleted';
   subscription_status?: string;
@@ -471,6 +521,7 @@ export interface UsersListParams {
   active_within_minutes?: number;
   /** Только подключённые к VPN прямо сейчас — по панели (сегмент «онлайн»). */
   online?: boolean;
+  rich_app?: boolean;
   /** Есть запрет пополнения или покупки. */
   has_restrictions?: boolean;
   /** false — ни одной подписки. */
@@ -489,7 +540,8 @@ export interface UsersListParams {
     | 'total_spent'
     | 'purchase_count'
     | 'subscription_end_date'
-    | 'grace_until';
+    | 'grace_until'
+    | 'rich_app_usage';
   /** Не задано — привычное направление ключа (истечение и грейс с ближайших, остальное с больших). */
   sort_order?: 'asc' | 'desc';
 }
@@ -713,6 +765,20 @@ export const adminUsersApi = {
     limit: number;
   }> => {
     const response = await apiClient.get(`/cabinet/admin/users/${userId}/transactions`, { params });
+    return response.data;
+  },
+
+  // Mark an external payment as disputed: reverses referral commissions paid from it.
+  disputeTransaction: async (
+    userId: number,
+    transactionId: number,
+    reason?: string,
+  ): Promise<DisputeTransactionResponse> => {
+    const trimmed = reason?.trim();
+    const response = await apiClient.post<DisputeTransactionResponse>(
+      `/cabinet/admin/users/${userId}/transactions/${transactionId}/dispute`,
+      trimmed ? { reason: trimmed } : {},
+    );
     return response.data;
   },
 

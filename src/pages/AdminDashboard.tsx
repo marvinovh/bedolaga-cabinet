@@ -34,6 +34,17 @@ export default function AdminDashboard() {
   const campaigns = extendedQuery.data?.topCampaigns ?? null;
   const payments = extendedQuery.data?.recentPayments ?? null;
   const systemInfo = extendedQuery.data?.sysInfo ?? null;
+  const richAppQuery = useQuery({
+    queryKey: ['admin-rich-app-stats'] as const,
+    queryFn: statsApi.getRichAppStats,
+    refetchInterval: 60_000,
+  });
+  const richAppPushQuery = useQuery({
+    queryKey: ['admin-rich-app-push-status'] as const,
+    queryFn: statsApi.getRichAppPushStatus,
+    refetchInterval: 15_000,
+    refetchOnWindowFocus: true,
+  });
 
   if (loading && !stats) {
     return (
@@ -68,9 +79,13 @@ export default function AdminDashboard() {
           payments={payments}
           campaigns={campaigns}
           systemInfo={systemInfo}
+          richAppStats={richAppQuery.data ?? null}
+          richAppPushStatus={richAppPushQuery.data ?? null}
           onRefresh={() => {
             statsQuery.refetch();
             extendedQuery.refetch();
+            richAppQuery.refetch();
+            richAppPushQuery.refetch();
           }}
           refreshing={statsQuery.isFetching}
         />

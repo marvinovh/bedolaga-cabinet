@@ -59,18 +59,26 @@ vi.mock('../api/branding', () => ({
 
 vi.mock('../api/auth', () => ({ authApi: {} }));
 
+const { redirectNative } = vi.hoisted(() => ({ redirectNative: vi.fn(() => false) }));
+vi.mock('../utils/nativeCabinetLoginReturn', () => ({
+  redirectPendingNativeCabinetLogin: redirectNative,
+}));
+
+
 type OIDCCallback = (data: { id_token?: string; error?: string }) => void;
 const SCRIPT_ID = 'telegram-login-oidc-script';
 
 function installTelegramLoginStub(): {
   init: ReturnType<typeof vi.fn>;
+  open: ReturnType<typeof vi.fn>;
   callback: () => OIDCCallback;
 } {
   let captured: OIDCCallback | undefined;
   const init = vi.fn((_config: unknown, callback: OIDCCallback) => {
     captured = callback;
   });
-  (window as unknown as { Telegram: unknown }).Telegram = { Login: { init, open: vi.fn() } };
+  const open = vi.fn();
+  (window as unknown as { Telegram: unknown }).Telegram = { Login: { init, open } };
   // Скрипт «уже загружен»: компонент тогда сразу зовёт Telegram.Login.init,
   // а не ждёт onload внешнего скрипта, который jsdom никогда не выполнит.
   const script = document.createElement('script');
@@ -78,6 +86,7 @@ function installTelegramLoginStub(): {
   document.head.appendChild(script);
   return {
     init,
+    open,
     callback: () => {
       if (!captured) throw new Error('Telegram.Login.init was not called');
       return captured;
@@ -100,6 +109,8 @@ async function renderButton() {
 beforeEach(() => {
   loginWithTelegramOIDC.mockReset();
   navigate.mockReset();
+  redirectNative.mockReset();
+  redirectNative.mockReturnValue(false);
 });
 
 afterEach(() => {
@@ -109,6 +120,33 @@ afterEach(() => {
 });
 
 describe('TelegramLoginButton (OIDC): 428 «нужно согласие»', () => {
+  it('uses the official SDK button and opens the existing OIDC flow exactly once', async () => {
+    const stub = installTelegramLoginStub();
+    await renderButton();
+    const button = await screen.findByRole('button', { name: 'auth.loginWithTelegram' });
+    await waitFor(() => expect((button as HTMLButtonElement).disabled).toBe(false));
+    expect(button.classList.contains('tg-auth-button')).toBe(true);
+    expect(button.classList.contains('btn-primary')).toBe(false);
+    fireEvent.click(button);
+    expect(stub.open).toHaveBeenCalledTimes(1);
+    expect((button as HTMLButtonElement).disabled).toBe(true);
+    await act(async () => stub.callback()({ error: 'popup_closed' }));
+    expect((button as HTMLButtonElement).disabled).toBe(false);
+    expect(screen.getByRole('button', { name: 'auth.openBotToLogin' })).toBeTruthy();
+  });
+
+  it('returns a successful native app login to the confirmation page instead of cabinet home', async () => {
+    loginWithTelegramOIDC.mockResolvedValue(undefined);
+    redirectNative.mockReturnValue(true);
+    const stub = installTelegramLoginStub();
+    await renderButton();
+    await waitFor(() => expect(stub.init).toHaveBeenCalled());
+    await act(async () => stub.callback()({ id_token: 'synthetic-token' }));
+    expect(loginWithTelegramOIDC).toHaveBeenCalledWith('synthetic-token');
+    expect(redirectNative).toHaveBeenCalledTimes(1);
+    expect(navigate).not.toHaveBeenCalled();
+  });
+
   it('показывает чекбоксы вместо падения и повторяет вход с тем же id_token', async () => {
     loginWithTelegramOIDC
       .mockRejectedValueOnce(consentRequiredError())

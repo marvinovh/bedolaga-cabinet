@@ -16,6 +16,7 @@ import { SubscriptionTab } from '@/components/admin/userDetail/SubscriptionTab';
 import { UserActionsMenu } from '@/components/admin/userDetail/UserActionsMenu';
 import { UserFacts } from '@/components/admin/userDetail/UserFacts';
 import { UserHeader } from '@/components/admin/userDetail/UserHeader';
+import { RichAppUserPanel } from '@/components/admin/userDetail/RichAppUserPanel';
 import { buildReachabilityLink } from '@/components/admin/reachability/deepLink';
 import { useReachabilityAvailable } from '@/components/admin/reachability/useReachabilityStatus';
 import { buildLink as buildDpiLink } from '@/components/admin/dpichecker/deepLink';
@@ -210,6 +211,7 @@ export default function AdminUserDetail() {
   return (
     <div className="animate-fade-in space-y-5">
       <UserHeader user={user} panelInfo={data.panelInfo} actions={headerActions} menu={menu} />
+      <RichAppUserPanel user={user} />
 
       {/* KPI-плитки — только на телефоне; на компьютере их место заняли карточки «Обзора». */}
       <div className="lg:hidden">

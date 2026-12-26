@@ -13,7 +13,6 @@ import { cn } from '@/lib/utils';
 
 import LanguageSwitcher from '@/components/LanguageSwitcher';
 import TicketNotificationBell from '@/components/TicketNotificationBell';
-import { LogoutButton } from './LogoutButton';
 import { Avatar, BalanceChip, Brand } from '@/components/rv';
 
 // Icons
@@ -23,6 +22,7 @@ import {
   UserIcon,
   GamepadIcon,
   ClipboardIcon,
+  TicketIcon,
   CogIcon,
   WheelIcon,
   GiftIcon,
@@ -47,6 +47,7 @@ interface AppHeaderProps {
   hasContests?: boolean;
   hasPolls?: boolean;
   giftEnabled?: boolean;
+  hasRaffles?: boolean;
 }
 
 export function AppHeader({
@@ -61,11 +62,12 @@ export function AppHeader({
   hasContests,
   hasPolls,
   giftEnabled,
+  hasRaffles,
 }: AppHeaderProps) {
   const { t } = useTranslation();
   const location = useLocation();
-  const { user, logout, isAdmin } = useAuthStore(
-    useShallow((state) => ({ user: state.user, logout: state.logout, isAdmin: state.isAdmin })),
+  const { user, isAdmin } = useAuthStore(
+    useShallow((state) => ({ user: state.user, isAdmin: state.isAdmin })),
   );
   const { toggleTheme, isDark } = useTheme();
   const { haptic } = usePlatform();
@@ -110,6 +112,7 @@ export function AppHeader({
     { path: '/subscriptions', label: t('nav.subscription'), icon: SubscriptionIcon },
     ...(hasContests ? [{ path: '/contests', label: t('nav.contests'), icon: GamepadIcon }] : []),
     ...(hasPolls ? [{ path: '/polls', label: t('nav.polls'), icon: ClipboardIcon }] : []),
+    ...(hasRaffles ? [{ path: '/raffles', label: t('nav.raffles'), icon: TicketIcon }] : []),
     ...(wheelEnabled ? [{ path: '/wheel', label: t('nav.wheel'), icon: WheelIcon }] : []),
     ...(giftEnabled ? [{ path: '/gift', label: t('nav.gift'), icon: GiftIcon }] : []),
   ];
@@ -267,16 +270,6 @@ export function AppHeader({
                   </Link>
                 );
               })}
-
-              <div className="mt-3 [&_button]:!text-[#111]">
-                <LogoutButton
-                  variant="menu"
-                  onLogout={() => {
-                    setMobileMenuOpen(false);
-                    logout();
-                  }}
-                />
-              </div>
             </div>
           </nav>
         </div>

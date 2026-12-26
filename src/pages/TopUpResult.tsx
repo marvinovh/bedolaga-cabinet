@@ -13,6 +13,7 @@ import { AnimatedCheckmark } from '@/components/ui/AnimatedCheckmark';
 import { AnimatedCrossmark } from '@/components/ui/AnimatedCrossmark';
 import { loadTopUpPendingInfo, clearTopUpPendingInfo } from '../utils/topUpStorage';
 import { isPaidStatus, isFailedStatus } from '../utils/paymentStatus';
+import { getSafeRedirectPath } from '../utils/safeRedirect';
 import { ClockIcon } from '@/components/icons';
 
 // ── Constants ────────────────────────────────────────────────
@@ -190,10 +191,13 @@ export default function TopUpResult() {
 
   // Detect if user arrived via redirect with success param (no polling needed)
   const redirectStatus = searchParams.get('status') || searchParams.get('payment');
-  const isRedirectSuccess = redirectStatus
-    ? isPaidStatus(redirectStatus)
-    : searchParams.get('success') === 'true';
-  const isRedirectFailed = redirectStatus ? isFailedStatus(redirectStatus) : false;
+  // HOT Pay return URLs are navigation only; payment truth comes from the server.
+  const requiresVerifiedStatus = pendingInfo?.method_id === 'payhot' || methodFromUrl === 'payhot';
+  const isRedirectSuccess =
+    !requiresVerifiedStatus &&
+    (redirectStatus ? isPaidStatus(redirectStatus) : searchParams.get('success') === 'true');
+  const isRedirectFailed =
+    !requiresVerifiedStatus && (redirectStatus ? isFailedStatus(redirectStatus) : false);
 
   // Determine if we can poll by specific payment_id (need method + numeric payment_id)
   const parsedPaymentId = pendingInfo?.payment_id ? parseInt(pendingInfo.payment_id, 10) : NaN;
@@ -302,11 +306,14 @@ export default function TopUpResult() {
       queryClient.invalidateQueries({ queryKey: ['subscriptions-list'] });
       queryClient.invalidateQueries({ queryKey: ['purchase-options'] });
       refreshUser();
+      if (pendingInfo?.return_to) {
+        navigate(getSafeRedirectPath(pendingInfo.return_to), { replace: true });
+      }
     } else if (resolvedFailed) {
       cleanedUpRef.current = true;
       clearTopUpPendingInfo();
     }
-  }, [resolvedPaid, resolvedFailed, queryClient, refreshUser]);
+  }, [resolvedPaid, resolvedFailed, queryClient, refreshUser, pendingInfo, navigate]);
 
   // Haptic feedback on status resolution (fire once)
   useEffect(() => {

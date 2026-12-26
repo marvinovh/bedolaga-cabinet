@@ -1,3 +1,4 @@
+import { richAuthKey } from './richAuthKey';
 import { createHappCryptoLink } from '@kastov/cryptohapp';
 
 const TEMPLATE_RE = /\{\{[A-Z0-9_]+\}\}/;
@@ -37,7 +38,7 @@ interface ResolveContext {
 }
 
 export function resolveTemplate(template: string, ctx: ResolveContext): string {
-  let result = template;
+  let result = template.replace(/\{\{RICH_AUTH_KEY\}\}/g, () => richAuthKey(ctx.subscriptionUrl));
 
   // {{HAPP_CRYPT*_LINK}} resolves to a FULL happ://crypt.../ deep link; when the
   // template also hardcodes the prefix (happ://crypt4/{{HAPP_CRYPT4_LINK}}),

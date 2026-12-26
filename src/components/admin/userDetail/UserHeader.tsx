@@ -96,6 +96,15 @@ export function UserHeader({ user, panelInfo, actions, menu }: UserHeaderProps) 
                 @{user.username}
               </button>
             )}
+            {user.email && (
+              <span className="badge-neutral min-w-0 max-w-full gap-1">
+                <span className="truncate">{user.email}</span>
+                <span className={(user.email_proven ?? user.email_verified) ? 'text-dark-400' : 'text-warning-400'}>
+                  · {(user.email_proven ?? user.email_verified)
+                    ? t('admin.users.detail.header.emailVerified') : t('admin.users.detail.header.emailUnverified')}
+                </span>
+              </span>
+            )}
             {user.telegram_id > 0 && (
               <button
                 type="button"

@@ -1,8 +1,11 @@
+import { individualServerApi } from '@/api/individualServer';
+import { PromoCodeCard } from '@/components/PromoCodeCard';
+import { PayHotPurchaseButton } from './PayHotPurchaseButton';
 import { CisPayPurchaseButton } from './CisPayPurchaseButton';
 import { tariffTrafficLabel } from '../../../utils/tariffTrafficLabel';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useNavigate } from 'react-router';
+import { useNavigate, useSearchParams } from 'react-router';
 import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAuthStore } from '../../../store/auth';
 import { Skeleton, SkeletonGroup } from '@/components/ui/skeleton';
@@ -17,7 +20,6 @@ import { usePlatform } from '../../../platform';
 import { openPaymentUrl } from '../../../utils/openPaymentUrl';
 import { getMonthlyPriceKopeks } from '../../../utils/pricing';
 import { pickBestValue } from '../../../utils/bestValue';
-import InsufficientBalancePrompt from '../../InsufficientBalancePrompt';
 import type { Tariff, TariffPeriod } from '../../../types';
 import { BestValueBadge } from '../BestValueBadge';
 
@@ -61,8 +63,16 @@ export interface TariffPurchaseFormProps {
   lavaPurchaseEnabled?: boolean;
   /** Оформление привязкой Cashera доступно — показать вторую CTA. */
   casheraPurchaseEnabled?: boolean;
+  payhotPurchaseEnabled?: boolean;
+  payhotMethods?: ('card' | 'sbp')[];
+  payhotSubscriptionId?: number;
   cispayPurchaseEnabled?: boolean;
   cispaySubscriptionId?: number;
+  /**
+   * Мультитариф: покупка ещё одной копии тарифа, который у пользователя уже
+   * есть. Подписка не продлевается — создаётся новая.
+   */
+  asCopy?: boolean;
   onBack: () => void;
   /** Период, выбранный на витрине (макет «Выбор тарифа»). */
   initialPeriodDays?: number;
@@ -75,16 +85,26 @@ export function TariffPurchaseForm({
   sbpPurchaseEnabled = false,
   lavaPurchaseEnabled = false,
   casheraPurchaseEnabled = false,
+  payhotPurchaseEnabled = false,
+  payhotMethods = [],
+  payhotSubscriptionId = subscriptionId,
   cispayPurchaseEnabled = false,
   cispaySubscriptionId = subscriptionId,
+  asCopy = false,
   onBack,
   initialPeriodDays,
 }: TariffPurchaseFormProps) {
   const { t } = useTranslation();
   const navigate = useNavigate();
+  const [checkoutParams] = useSearchParams();
   const queryClient = useQueryClient();
   const { formatAmount, currencySymbol } = useCurrency();
-  const { applyPromoDiscount } = usePromoDiscount();
+  const { applyPromoDiscount: publicPromoDiscount } = usePromoDiscount();
+  const isIndividualServer = tariff.is_individual_server === true;
+  const firstPrepaid = isIndividualServer && tariff.first_period_prepaid === true;
+  const applyPromoDiscount: typeof publicPromoDiscount = isIndividualServer
+    ? (price) => ({ price, original: null, percent: null, isPromoGroup: false })
+    : publicPromoDiscount;
   // Та же котировка, что на карточке тарифа: серверная цена + промокод один раз.
   const dailyQuote = dailyPriceQuote(tariff, applyPromoDiscount);
   const customDayUnitPrice =
@@ -109,23 +129,40 @@ export function TariffPurchaseForm({
   // Отмеченный оператором период выбран сразу: рамка «Выгодно» и итог внизу
   // должны говорить об одном и том же периоде.
   const [selectedTariffPeriod, setSelectedTariffPeriod] = useState<TariffPeriod | null>(
-    tariff.periods.find((p) => p.days === initialPeriodDays) ||
+    (!isIndividualServer && tariff.periods.find((period) => period.days === Number(checkoutParams.get('period')))) ||
+      tariff.periods.find((period) => period.days === initialPeriodDays) ||
       pickBestValue(tariff.periods) ||
       tariff.periods[0] ||
       null,
   );
-  const [customDays, setCustomDays] = useState<number>(30);
-  const [customTrafficGb, setCustomTrafficGb] = useState<number>(50);
-  const [useCustomDays, setUseCustomDays] = useState(false);
-  const [useCustomTraffic, setUseCustomTraffic] = useState(false);
-  const [selectedDevices, setSelectedDevices] = useState<number | undefined>();
+  const [customDays, setCustomDays] = useState<number>(
+    () => positiveCheckoutNumber('customDays') ?? 30,
+  );
+  const [customTrafficGb, setCustomTrafficGb] = useState<number>(
+    () => positiveCheckoutNumber('customTrafficGb') ?? 50,
+  );
+  const [useCustomDays, setUseCustomDays] = useState(
+    !isIndividualServer && checkoutParams.get('useCustomDays') === 'true',
+  );
+  const [useCustomTraffic, setUseCustomTraffic] = useState(
+    !isIndividualServer && checkoutParams.get('useCustomTraffic') === 'true',
+  );
+  const [selectedDevices, setSelectedDevices] = useState<number | undefined>(
+    isIndividualServer ? tariff.device_limit : positiveCheckoutNumber('devices'),
+  );
+  function positiveCheckoutNumber(name: string): number | undefined {
+    const value = Number(checkoutParams.get(name));
+    return Number.isSafeInteger(value) && value > 0 ? value : undefined;
+  }
   const [deviceInputValid, setDeviceInputValid] = useState(true);
   const quoteUserId = useAuthStore((state) => state.user?.id);
+  // Признак копии уходит в API только для копии: обычные вызовы не меняются.
+  const copyArgs = asCopy ? ([true] as const) : ([] as const);
   const isDaily = Boolean(tariff.is_daily || tariff.daily_price_kopeks);
   const quoteDays = isDaily ? 1 : useCustomDays ? customDays : (selectedTariffPeriod?.days ?? 30);
   const quoteTraffic =
     useCustomTraffic && tariff.custom_traffic_enabled ? customTrafficGb : undefined;
-  const devicePreviewEnabled = Boolean(tariff.purchase_device_selection_supported);
+  const devicePreviewEnabled = isIndividualServer || Boolean(tariff.purchase_device_selection_supported);
   const deviceQuoteQuery = useQuery({
     queryKey: [
       'tariff-device-quote',
@@ -143,6 +180,7 @@ export function TariffPurchaseForm({
         traffic_gb: quoteTraffic,
         subscription_id: subscriptionId,
         selected_device_limit: selectedDevices,
+        ...(asCopy && { as_copy: true }),
       }),
     enabled: devicePreviewEnabled,
     retry: false,
@@ -165,11 +203,15 @@ export function TariffPurchaseForm({
       setSelectedDevices(deviceQuote.device_selection.effective_limit);
     }
   }, [deviceQuote, deviceQuoteQuery.isPlaceholderData, selectedDevices]);
+  const prepaidMatches = !isIndividualServer || !deviceQuote
+    || (Boolean(deviceQuote.first_period_prepaid) === firstPrepaid
+      && (!firstPrepaid || (deviceQuote.total_kopeks === 0 && deviceQuote.missing_kopeks === 0)));
   const quoteBlocked =
     devicePreviewEnabled &&
     (deviceQuoteQuery.isFetching ||
       deviceQuoteQuery.isPlaceholderData ||
       !deviceQuote ||
+      !prepaidMatches ||
       deviceQuoteQuery.isError ||
       (deviceQuote.device_selection.selectable && selectedDevices === undefined));
   const dailyPriceChanges =
@@ -192,6 +234,7 @@ export function TariffPurchaseForm({
           subscriptionId,
           checkoutAttempt.current.id,
           checkoutAttempt.current.devices,
+          ...copyArgs,
         );
       }
       if (quoteBlocked || !deviceInputValid)
@@ -216,7 +259,17 @@ export function TariffPurchaseForm({
       // the partial UNIQUE on uq_subscriptions_user_tariff_active.
       if (isDailyTariff && !devicePreviewEnabled) {
         checkoutRequestSent.current = true;
-        return subscriptionApi.purchaseTariff(tariff.id, days, trafficGb, subscriptionId);
+        return asCopy
+          ? subscriptionApi.purchaseTariff(
+              tariff.id,
+              days,
+              trafficGb,
+              subscriptionId,
+              undefined,
+              undefined,
+              true,
+            )
+          : subscriptionApi.purchaseTariff(tariff.id, days, trafficGb, subscriptionId);
       }
       const signature = JSON.stringify([
         tariff.id,
@@ -246,10 +299,32 @@ export function TariffPurchaseForm({
         subscriptionId,
         checkoutAttempt.current.id,
         checkoutAttempt.current.devices,
+        ...copyArgs,
       );
     },
     onError: (error) => {
       const status = (error as { response?: { status?: number } }).response?.status;
+      const detail = (
+        error as {
+          response?: { data?: { detail?: { cart_saved?: boolean; missing_amount?: number } } };
+        }
+      ).response?.data?.detail;
+      if (
+        !isIndividualServer &&
+        status === 402 &&
+        detail?.cart_saved &&
+        detail.missing_amount &&
+        detail.missing_amount > 0
+      ) {
+        const params = new URLSearchParams({
+          amount: String(detail.missing_amount / 100),
+          checkout: '1',
+          returnTo: '/subscriptions',
+        });
+        navigate(`/balance/top-up?${params}`);
+        return;
+      }
+
       // A transport failure or 5xx can follow a committed purchase. Retry the
       // original identity and consent even if the quote subsequently expires.
       setUncertainCheckout(checkoutRequestSent.current && (status === undefined || status >= 500));
@@ -260,12 +335,28 @@ export function TariffPurchaseForm({
       queryClient.invalidateQueries({ queryKey: ['subscription'] });
       queryClient.invalidateQueries({ queryKey: ['purchase-options'] });
       queryClient.invalidateQueries({ queryKey: ['subscriptions-list'] });
+      if (isIndividualServer) {
+        void queryClient.invalidateQueries({ queryKey: ['balance'] });
+        return;
+      }
       navigate('/subscriptions', { replace: true });
     },
   });
 
+  const privatePaid = isIndividualServer && purchaseMutation.data?.success === true;
+  const privateProvisioning = useQuery({
+    queryKey: ['individual-server-receipt', quoteUserId, tariff.id, purchaseMutation.data?.subscription_id],
+    queryFn: ({ signal }) => individualServerApi.getSubscription(tariff.id, signal),
+    enabled: privatePaid && quoteUserId != null,
+    retry: false,
+  });
+  const privateDetail = privateProvisioning.isSuccess ? privateProvisioning.data : null;
+  const privateReady = privateDetail?.tariff_id === tariff.id
+    && privateDetail.id === purchaseMutation.data?.subscription_id
+    && privateDetail.status === 'active' && Boolean(privateDetail.subscription_url);
+
   const recurrentSelectionEnabled =
-    devicePreviewEnabled &&
+    !isIndividualServer && devicePreviewEnabled &&
     Boolean(deviceQuote?.device_selection.selectable || deviceQuote?.recurrent_checkout_pending) &&
     deviceQuote?.purchase_kind !== 'trial_conversion';
   const recurrentDeviceLimit = selectedDevices ?? deviceQuote?.device_selection.effective_limit;
@@ -286,6 +377,7 @@ export function TariffPurchaseForm({
           tariff.id,
           subscriptionId,
           recurrentDeviceLimit,
+          ...copyArgs,
         ),
       enabled:
         recurrentSelectionEnabled &&
@@ -387,8 +479,15 @@ export function TariffPurchaseForm({
     mutationFn: async () => {
       const selection = await recurrentSelection(0);
       return selection
-        ? subscriptionApi.purchaseWithSbpRecurring(tariff.id, subscriptionId, selection)
-        : subscriptionApi.purchaseWithSbpRecurring(tariff.id, subscriptionId);
+        ? subscriptionApi.purchaseWithSbpRecurring(
+            tariff.id,
+            subscriptionId,
+            selection,
+            ...copyArgs,
+          )
+        : asCopy
+          ? subscriptionApi.purchaseWithSbpRecurring(tariff.id, subscriptionId, undefined, true)
+          : subscriptionApi.purchaseWithSbpRecurring(tariff.id, subscriptionId);
     },
     onError: (error) => recurrentError(0, error),
     onSuccess: (data) => {
@@ -403,7 +502,7 @@ export function TariffPurchaseForm({
     },
   });
 
-  const sbpPurchaseButton = sbpPurchaseEnabled &&
+  const sbpPurchaseButton = !isIndividualServer && sbpPurchaseEnabled &&
     deviceQuote?.purchase_kind !== 'trial_conversion' && (
       <>
         <button
@@ -438,8 +537,15 @@ export function TariffPurchaseForm({
     mutationFn: async () => {
       const selection = await recurrentSelection(1);
       return selection
-        ? subscriptionApi.purchaseWithLavaRecurring(tariff.id, subscriptionId, selection)
-        : subscriptionApi.purchaseWithLavaRecurring(tariff.id, subscriptionId);
+        ? subscriptionApi.purchaseWithLavaRecurring(
+            tariff.id,
+            subscriptionId,
+            selection,
+            ...copyArgs,
+          )
+        : asCopy
+          ? subscriptionApi.purchaseWithLavaRecurring(tariff.id, subscriptionId, undefined, true)
+          : subscriptionApi.purchaseWithLavaRecurring(tariff.id, subscriptionId);
     },
     onError: (error) => recurrentError(1, error),
     onSuccess: (data) => {
@@ -454,7 +560,7 @@ export function TariffPurchaseForm({
     },
   });
 
-  const lavaPurchaseButton = lavaPurchaseEnabled &&
+  const lavaPurchaseButton = !isIndividualServer && lavaPurchaseEnabled &&
     deviceQuote?.purchase_kind !== 'trial_conversion' && (
       <>
         <button
@@ -489,8 +595,15 @@ export function TariffPurchaseForm({
     mutationFn: async () => {
       const selection = await recurrentSelection(2);
       return selection
-        ? subscriptionApi.purchaseWithCasheraRecurring(tariff.id, subscriptionId, selection)
-        : subscriptionApi.purchaseWithCasheraRecurring(tariff.id, subscriptionId);
+        ? subscriptionApi.purchaseWithCasheraRecurring(
+            tariff.id,
+            subscriptionId,
+            selection,
+            ...copyArgs,
+          )
+        : asCopy
+          ? subscriptionApi.purchaseWithCasheraRecurring(tariff.id, subscriptionId, undefined, true)
+          : subscriptionApi.purchaseWithCasheraRecurring(tariff.id, subscriptionId);
     },
     onError: (error) => recurrentError(2, error),
     onSuccess: (data) => {
@@ -505,7 +618,7 @@ export function TariffPurchaseForm({
     },
   });
 
-  const casheraPurchaseButton = casheraPurchaseEnabled &&
+  const casheraPurchaseButton = !isIndividualServer && casheraPurchaseEnabled &&
     deviceQuote?.purchase_kind !== 'trial_conversion' && (
       <>
         <button
@@ -575,6 +688,56 @@ export function TariffPurchaseForm({
     }
   }, []);
 
+  if (privatePaid) {
+    return (
+      <section ref={ref} className="bento-card space-y-4 !p-5 sm:!p-7" aria-live="polite">
+        <h2 className="text-xl font-bold text-dark-100">
+          {t(firstPrepaid
+            ? privateReady ? 'rv.pick.individual.activationReady' : 'rv.pick.individual.activationPreparing'
+            : privateReady ? 'rv.pick.individual.paidReady' : 'rv.pick.individual.paidPreparing')}
+        </h2>
+        {!privateReady && <p className="text-sm text-dark-300">{t('rv.pick.individual.provisioning')}</p>}
+        <div className="flex flex-wrap gap-2">
+          {!privateReady && (
+            <button type="button" className="btn btn-secondary" disabled={privateProvisioning.isFetching}
+              onClick={() => void privateProvisioning.refetch()}>
+              {t(privateProvisioning.isFetching ? 'common.loading' : 'rv.pick.individual.checkStatus')}
+            </button>
+          )}
+          <button type="button" className="btn btn-primary" onClick={() => navigate('/subscriptions', { replace: true })}>
+            {t('subscriptions.title')}
+          </button>
+        </div>
+      </section>
+    );
+  }
+
+  if (firstPrepaid) {
+    const renewal = deviceQuote?.renewal_period_price_kopeks ?? selectedTariffPeriod?.price_kopeks;
+    const period = t('rv.pick.days', { count: quoteDays });
+    return (
+      <section ref={ref} className="bento-card space-y-4 !p-5 sm:!p-7">
+        <h2 className="text-xl font-bold text-dark-100">{t('rv.pick.individual.firstPrepaid')}</h2>
+        <p className="text-sm text-dark-300">
+          {period} · {tariffTrafficLabel(tariff.traffic_limit_gb, t)} · {t('subscription.devices', { count: tariff.device_limit })}
+        </p>
+        {renewal != null && <p className="text-sm text-dark-300">
+          {t('subscription.autoRenewal')}: {formatPrice(renewal)} / {period}. {t('rv.pick.individual.conditionRenewal')}.
+        </p>}
+        {(deviceQuoteQuery.isError || !prepaidMatches) && (
+          <button type="button" className="btn btn-secondary" onClick={() => void deviceQuoteQuery.refetch()}>
+            {t('common.retry')}
+          </button>
+        )}
+        {purchaseMutation.isError && <p role="alert" className="text-sm text-error-400">{getErrorMessage(purchaseMutation.error)}</p>}
+        <button type="button" className="btn btn-primary w-full" onClick={() => purchaseMutation.mutate()}
+          disabled={purchaseMutation.isPending || (quoteBlocked && !retryUncertainCheckout) || !deviceInputValid}>
+          {t(purchaseMutation.isPending ? 'common.loading' : 'rv.pick.individual.activate')}
+        </button>
+      </section>
+    );
+  }
+
   return (
     <div ref={ref} className="space-y-3 lg:space-y-5">
       {/* «К оплате» — лаймовая карточка (макет «06 · Оплата») */}
@@ -585,7 +748,7 @@ export function TariffPurchaseForm({
           <span className="rv-rub">{currencySymbol}</span>
         </div>
         <p className="mt-3 text-base font-medium">
-          {tariff.name}
+          {isIndividualServer ? t('rv.pick.individual.title') : tariff.name}
           {rvTotals?.days ? ` · ${t('rv.pick.days', { count: rvTotals.days })}` : ''}
           {' · '}
           {tariffTrafficLabel(tariff.traffic_limit_gb, t)}
@@ -621,6 +784,8 @@ export function TariffPurchaseForm({
         </section>
       )}
 
+      <PromoCodeCard />
+
       {/* Daily Tariff Purchase */}
       {devicePreviewEnabled && !deviceQuote && !deviceQuoteQuery.isError && (
         <SkeletonGroup className="rounded-xl border border-dark-700/50 bg-dark-800/30 p-4">
@@ -640,7 +805,7 @@ export function TariffPurchaseForm({
           </div>
         </SkeletonGroup>
       )}
-      {deviceQuote?.device_selection.selectable && (
+      {!isIndividualServer && deviceQuote?.device_selection.selectable && (
         <TariffDeviceSelector
           value={selectedDevices ?? deviceQuote.device_selection.effective_limit}
           min={
@@ -655,7 +820,7 @@ export function TariffPurchaseForm({
           onValidityChange={setDeviceInputValid}
         />
       )}
-      {deviceQuote && !deviceQuote.device_selection.selectable && (
+      {deviceQuote && (isIndividualServer || !deviceQuote.device_selection.selectable) && (
         <div className="rounded-xl border border-dark-700/50 bg-dark-800/30 p-4">
           <div className="flex min-h-11 flex-wrap items-center justify-between gap-3">
             <span className="text-sm font-medium text-dark-100">
@@ -750,18 +915,9 @@ export function TariffPurchaseForm({
 
           {(() => {
             const dailyPrice = deviceQuote?.total_kopeks ?? dailyQuote?.price ?? 0;
-            const hasEnoughBalance = balanceKopeks !== undefined && dailyPrice <= balanceKopeks;
 
             return (
               <div className="mt-6">
-                {balanceKopeks !== undefined && !hasEnoughBalance && (
-                  <InsufficientBalancePrompt
-                    missingAmountKopeks={dailyPrice - balanceKopeks}
-                    compact
-                    className="mb-4"
-                  />
-                )}
-
                 <button
                   onClick={() => purchaseMutation.mutate()}
                   disabled={
@@ -786,10 +942,24 @@ export function TariffPurchaseForm({
                 {sbpPurchaseButton}
                 {lavaPurchaseButton}
                 {casheraPurchaseButton}
-                {cispayPurchaseEnabled && !tariff.is_daily && !useCustomTraffic && (
+                {!isIndividualServer && payhotPurchaseEnabled && !useCustomTraffic && (
+                  <PayHotPurchaseButton
+                    tariffId={tariff.id}
+                    subscriptionId={payhotSubscriptionId}
+                    asCopy={asCopy}
+                    methods={payhotMethods}
+                    periodDays={
+                      isDaily ? 1 : useCustomDays ? customDays : selectedTariffPeriod?.days
+                    }
+                    deviceLimit={recurrentDeviceLimit}
+                    disabled={purchaseMutation.isPending || quoteBlocked || !deviceInputValid}
+                  />
+                )}
+                {!isIndividualServer && cispayPurchaseEnabled && !tariff.is_daily && !useCustomTraffic && (
                   <CisPayPurchaseButton
                     tariffId={tariff.id}
                     subscriptionId={cispaySubscriptionId}
+                    asCopy={asCopy}
                     periodDays={useCustomDays ? customDays : selectedTariffPeriod?.days}
                     deviceLimit={recurrentDeviceLimit}
                     disabled={purchaseMutation.isPending || quoteBlocked}
@@ -797,21 +967,9 @@ export function TariffPurchaseForm({
                 )}
 
                 {purchaseMutation.isError &&
-                  !getInsufficientBalanceError(purchaseMutation.error) && (
+                  (isIndividualServer || !getInsufficientBalanceError(purchaseMutation.error)) && (
                     <div className="mt-3 text-center text-sm text-error-400">
                       {getErrorMessage(purchaseMutation.error)}
-                    </div>
-                  )}
-                {purchaseMutation.isError &&
-                  getInsufficientBalanceError(purchaseMutation.error) && (
-                    <div className="mt-3">
-                      <InsufficientBalancePrompt
-                        missingAmountKopeks={
-                          getInsufficientBalanceError(purchaseMutation.error)?.missingAmount ||
-                          dailyPrice - (balanceKopeks || 0)
-                        }
-                        compact
-                      />
                     </div>
                   )}
               </div>
@@ -906,7 +1064,7 @@ export function TariffPurchaseForm({
               )}
 
             {/* Custom days option */}
-            {tariff.custom_days_enabled && customDayUnitPrice > 0 && (
+            {!isIndividualServer && tariff.custom_days_enabled && customDayUnitPrice > 0 && (
               <div className="rounded-xl border border-dark-700/50 bg-dark-800/50 p-4">
                 <div className="mb-3 flex items-center justify-between">
                   <span className="font-medium text-dark-200">
@@ -1011,7 +1169,7 @@ export function TariffPurchaseForm({
           </div>
 
           {/* Custom traffic option */}
-          {tariff.custom_traffic_enabled && (tariff.traffic_price_per_gb_kopeks ?? 0) > 0 && (
+          {!isIndividualServer && tariff.custom_traffic_enabled && (tariff.traffic_price_per_gb_kopeks ?? 0) > 0 && (
             <div>
               <div className="mb-3 text-sm text-dark-400">
                 {t('subscription.customTraffic.label')}
@@ -1306,10 +1464,28 @@ export function TariffPurchaseForm({
                     {sbpPurchaseButton}
                     {lavaPurchaseButton}
                     {casheraPurchaseButton}
-                    {cispayPurchaseEnabled && !tariff.is_daily && !useCustomTraffic && (
+                    {!isIndividualServer && payhotPurchaseEnabled && !useCustomTraffic && (
+                      <PayHotPurchaseButton
+                        tariffId={tariff.id}
+                        subscriptionId={payhotSubscriptionId}
+                        asCopy={asCopy}
+                        methods={payhotMethods}
+                        periodDays={
+                          tariff.is_daily
+                            ? 1
+                            : useCustomDays
+                              ? customDays
+                              : selectedTariffPeriod?.days
+                        }
+                        deviceLimit={recurrentDeviceLimit}
+                        disabled={purchaseMutation.isPending || quoteBlocked || !deviceInputValid}
+                      />
+                    )}
+                    {!isIndividualServer && cispayPurchaseEnabled && !tariff.is_daily && !useCustomTraffic && (
                       <CisPayPurchaseButton
                         tariffId={tariff.id}
                         subscriptionId={cispaySubscriptionId}
+                        asCopy={asCopy}
                         periodDays={useCustomDays ? customDays : selectedTariffPeriod?.days}
                         deviceLimit={recurrentDeviceLimit}
                         disabled={purchaseMutation.isPending || quoteBlocked}
@@ -1319,19 +1495,9 @@ export function TariffPurchaseForm({
                 );
               })()}
 
-              {purchaseMutation.isError && !getInsufficientBalanceError(purchaseMutation.error) && (
+              {purchaseMutation.isError && (isIndividualServer || !getInsufficientBalanceError(purchaseMutation.error)) && (
                 <div className="mt-3 text-center text-sm text-error-400">
                   {getErrorMessage(purchaseMutation.error)}
-                </div>
-              )}
-              {purchaseMutation.isError && getInsufficientBalanceError(purchaseMutation.error) && (
-                <div className="mt-3">
-                  <InsufficientBalancePrompt
-                    missingAmountKopeks={
-                      getInsufficientBalanceError(purchaseMutation.error)?.missingAmount || 0
-                    }
-                    compact
-                  />
                 </div>
               )}
             </div>

@@ -5,6 +5,7 @@ import {
   buildUsersQuery,
   classifySearch,
   hasActiveFilters,
+  parseAppHoursRange,
   parseUsersListState,
   serializeUsersListState,
   sortDirection,
@@ -199,5 +200,45 @@ describe('направление сортировки', () => {
   it('мусорное направление и сегмент сбрасывают его', () => {
     expect(parseUsersListState(new URLSearchParams('dir=up')).dir).toBe('');
     expect(applyView({ ...DEFAULT_STATE, dir: 'asc' }, 'online').dir).toBe('');
+  });
+});
+
+describe('RICH VPN app hours', () => {
+  it('sorts by app hours descending by default and stores the reverse in the URL', () => {
+    const byHours = withSort(DEFAULT_STATE, 'appHours');
+    expect(sortDirection(byHours)).toBe('desc');
+    expect(buildUsersQuery(byHours)).toMatchObject({ sort_by: 'rich_app_usage', sort_order: 'desc' });
+    expect(serializeUsersListState(byHours).toString()).toBe('sort=appHours');
+    const ascending = parseUsersListState(new URLSearchParams('sort=appHours&dir=asc'));
+    expect(sortDirection(ascending)).toBe('asc');
+    expect(buildUsersQuery(ascending)).toMatchObject({ sort_by: 'rich_app_usage', sort_order: 'asc' });
+    expect(serializeUsersListState(ascending).toString()).toBe('sort=appHours&dir=asc');
+  });
+
+  it('passes actual zero and decimal bounds across URL and server query', () => {
+    const state = parseUsersListState(new URLSearchParams({ richAppHours: '0,0:15.5' }));
+    expect(state.richAppHours).toBe('0:15.5');
+    expect(buildUsersQuery(state)).toMatchObject({ rich_app_hours_min: 0, rich_app_hours_max: 15.5 });
+    expect(serializeUsersListState(state).get('richAppHours')).toBe('0:15.5');
+    expect(hasActiveFilters(state)).toBe(true);
+    expect(applyView(state, 'all').richAppHours).toBe('');
+  });
+
+  it('accepts one-sided bounds and does not add the independent install filter', () => {
+    const state = parseUsersListState(new URLSearchParams({ richAppHours: ':0' }));
+    const query = buildUsersQuery(state);
+    expect(query).toMatchObject({ rich_app_hours_max: 0 });
+    expect(query).not.toHaveProperty('rich_app_hours_min');
+    expect(query).not.toHaveProperty('rich_app');
+  });
+
+  it('rejects reversed, non-numeric and negative ranges', () => {
+    for (const value of ['3:2', '-1:1', 'Infinity:', '1:2:3', ':', 'qwe:1']) {
+      expect(parseAppHoursRange(value)).toBeNull();
+      const state = parseUsersListState(new URLSearchParams({ richAppHours: value }));
+      expect(hasActiveFilters(state)).toBe(false);
+      expect(buildUsersQuery(state)).not.toHaveProperty('rich_app_hours_min');
+      expect(buildUsersQuery(state)).not.toHaveProperty('rich_app_hours_max');
+    }
   });
 });

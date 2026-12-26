@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { MemoryRouter } from 'react-router';
+import { MemoryRouter, useLocation } from 'react-router';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { PlatformProvider } from '@/platform/PlatformProvider';
 import type { Tariff } from '@/types';
@@ -27,6 +27,9 @@ const api = vi.hoisted(() => ({
   }),
 }));
 vi.mock('@/api/subscription', () => ({ subscriptionApi: api }));
+const privateApi = vi.hoisted(() => ({ getSubscription: vi.fn() }));
+vi.mock('@/api/individualServer', () => ({ individualServerApi: privateApi }));
+
 beforeEach(() => {
   window.matchMedia = vi
     .fn()
@@ -59,7 +62,12 @@ afterEach(() => {
   vi.clearAllMocks();
 });
 
-function show(supported = true, daily = false, deviceLimit = 1) {
+function CheckoutLocation() {
+  const location = useLocation();
+  return <output data-testid="checkout-location">{location.pathname + location.search}</output>;
+}
+
+function show(supported = true, daily = false, deviceLimit = 1, payhot = false, privateOffer = false, firstPeriodPrepaid = false) {
   const tariff = {
     id: 7,
     name: 'Test',
@@ -67,6 +75,8 @@ function show(supported = true, daily = false, deviceLimit = 1) {
     daily_price_kopeks: daily ? 100 : 0,
     device_limit: deviceLimit,
     purchase_device_selection_supported: supported,
+    is_individual_server: privateOffer,
+    first_period_prepaid: firstPeriodPrepaid,
     servers: [],
     traffic_limit_gb: 100,
     periods: [{ days: 30, label: '30 days', price_kopeks: 30000 }],
@@ -76,13 +86,21 @@ function show(supported = true, daily = false, deviceLimit = 1) {
       client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
     >
       <PlatformProvider>
-        <MemoryRouter>
+        <MemoryRouter initialEntries={privateOffer
+          ? ['/subscription/purchase?devices=9&useCustomDays=true&customDays=99&useCustomTraffic=true&customTrafficGb=99']
+          : ['/']}>
+          <CheckoutLocation />
           <TariffPurchaseForm
             tariff={tariff}
             subscriptionId={undefined}
             balanceKopeks={100000}
             onBack={() => {}}
             sbpPurchaseEnabled
+            payhotPurchaseEnabled={payhot}
+            payhotMethods={['card']}
+            lavaPurchaseEnabled={privateOffer}
+            casheraPurchaseEnabled={privateOffer}
+            cispayPurchaseEnabled={privateOffer}
           />
         </MemoryRouter>
       </PlatformProvider>
@@ -90,11 +108,29 @@ function show(supported = true, daily = false, deviceLimit = 1) {
   );
 }
 
+it.each([false, true])('blocks HOTPay for an invalid device draft (daily=%s)', async (daily) => {
+  const preview = api.previewTariffPurchase.getMockImplementation();
+  if (!preview) throw new Error('Preview fixture is missing');
+  api.previewTariffPurchase.mockImplementation(async (request) => {
+    const quote = await preview(request);
+    return { ...quote, device_selection: { ...quote.device_selection, max_limit: 10000 } };
+  });
+  show(true, daily, 1, true);
+  const buy = screen.getByRole('button', { name: 'subscription.payhotRecurring.choose' });
+  await waitFor(() => expect((buy as HTMLButtonElement).disabled).toBe(false));
+  fireEvent.change(screen.getByRole('combobox'), { target: { value: 'custom' } });
+  const input = screen.getByRole('spinbutton');
+  fireEvent.change(input, { target: { value: '0' } });
+  expect((buy as HTMLButtonElement).disabled).toBe(true);
+  fireEvent.change(input, { target: { value: '3' } });
+  await waitFor(() => expect((buy as HTMLButtonElement).disabled).toBe(false));
+});
+
 it('sends the selected devices and matching server quote; retries retain checkout ID', async () => {
   show();
   const input = await screen.findByRole('combobox');
   fireEvent.change(input, { target: { value: '3' } });
-  const buy = screen.getByRole('button', { name: 'subscription.purchase' });
+  const buy = screen.getByRole('button', { name: 'rv.pay.payBtn' });
   await waitFor(() => expect((buy as HTMLButtonElement).disabled).toBe(false));
   fireEvent.click(buy);
   await waitFor(() => expect(api.purchaseTariff).toHaveBeenCalled());
@@ -117,7 +153,7 @@ it('blocks payment while the changed device price is loading', async () => {
   api.previewTariffPurchase.mockImplementation(() => new Promise(() => {}));
   fireEvent.change(input, { target: { value: '4' } });
   expect(
-    (screen.getByRole('button', { name: 'subscription.purchase' }) as HTMLButtonElement).disabled,
+    (screen.getByRole('button', { name: 'rv.pay.payBtn' }) as HTMLButtonElement).disabled,
   ).toBe(true);
   expect(api.purchaseTariff).not.toHaveBeenCalled();
 });
@@ -131,7 +167,7 @@ it('keeps legacy backend compatibility without showing an unsupported selector',
 it('can retry an uncertain payment without requiring another quote', async () => {
   show();
   await screen.findByRole('combobox');
-  const buy = screen.getByRole('button', { name: 'subscription.purchase' });
+  const buy = screen.getByRole('button', { name: 'rv.pay.payBtn' });
   await waitFor(() => expect((buy as HTMLButtonElement).disabled).toBe(false));
   api.previewTariffPurchase.mockRejectedValue({ response: { status: 409 } });
   fireEvent.click(buy);
@@ -178,7 +214,7 @@ it('shows a one-time daily offer separately from future daily charges after chan
   await screen.findByText(/subscription.dailyPurchase.nextCharge: 11/);
   expect(screen.getByText('subscription.dailyPurchase.firstCharge')).toBeTruthy();
   expect(screen.queryByText('subscription.dailyPurchase.costPerDay')).toBeNull();
-  expect(screen.getByText(/5[.,]5/)).toBeTruthy();
+  expect(screen.getAllByText(/5[.,]5/).length).toBeGreaterThan(0);
 });
 
 it('lets the user correct an invalid device count while blocking payment', async () => {
@@ -194,19 +230,19 @@ it('lets the user correct an invalid device count while blocking payment', async
   fireEvent.change(input, { target: { value: '0' } });
   expect((input as HTMLInputElement).disabled).toBe(false);
   expect(
-    (screen.getByRole('button', { name: 'subscription.purchase' }) as HTMLButtonElement).disabled,
+    (screen.getByRole('button', { name: 'rv.pay.payBtn' }) as HTMLButtonElement).disabled,
   ).toBe(true);
   fireEvent.change(input, { target: { value: '3' } });
   await waitFor(() =>
     expect(
-      (screen.getByRole('button', { name: 'subscription.purchase' }) as HTMLButtonElement).disabled,
+      (screen.getByRole('button', { name: 'rv.pay.payBtn' }) as HTMLButtonElement).disabled,
     ).toBe(false),
   );
 });
 
 it('retains the last total and all price rows during a delayed recalculation', async () => {
   show();
-  const buy = screen.getByRole('button', { name: 'subscription.purchase' });
+  const buy = screen.getByRole('button', { name: 'rv.pay.payBtn' });
   await waitFor(() => expect((buy as HTMLButtonElement).disabled).toBe(false));
   const total = screen.getByTestId('tariff-purchase-total');
   const previous = total.textContent;
@@ -221,7 +257,7 @@ it('retains the last total and all price rows during a delayed recalculation', a
 
 it('uses the shared Skeleton to cover the old total while recalculating', async () => {
   show();
-  const buy = screen.getByRole('button', { name: 'subscription.purchase' });
+  const buy = screen.getByRole('button', { name: 'rv.pay.payBtn' });
   await waitFor(() => expect((buy as HTMLButtonElement).disabled).toBe(false));
   api.previewTariffPurchase.mockImplementation(() => new Promise(() => {}));
   fireEvent.change(screen.getByRole('combobox'), { target: { value: '4' } });
@@ -253,7 +289,7 @@ it.each([false, true])(
     expect(screen.queryByRole('combobox')).toBeNull();
     expect(screen.queryByRole('spinbutton')).toBeNull();
     const buy = screen.getByRole('button', {
-      name: daily ? 'subscription.dailyPurchase.activate' : 'subscription.purchase',
+      name: daily ? 'subscription.dailyPurchase.activate' : 'rv.pay.payBtn',
     });
     await waitFor(() => expect((buy as HTMLButtonElement).disabled).toBe(false));
     fireEvent.click(buy);
@@ -266,3 +302,111 @@ it.each([false, true])(
     ).toBe(true);
   },
 );
+
+it('opens payment with the exact missing amount only after the server saves the order', async () => {
+  api.purchaseTariff.mockRejectedValue({
+    response: {
+      status: 402,
+      data: { detail: { code: 'insufficient_funds', cart_saved: true, missing_amount: 12345 } },
+    },
+  });
+  show();
+  const button = await screen.findByRole('button', { name: 'rv.pay.payBtn' });
+  await waitFor(() => expect((button as HTMLButtonElement).disabled).toBe(false));
+  fireEvent.click(button);
+  await waitFor(() =>
+    expect(screen.getByTestId('checkout-location').textContent).toContain('/balance/top-up?'),
+  );
+  const query = new URLSearchParams(
+    screen.getByTestId('checkout-location').textContent!.split('?')[1],
+  );
+  expect(query.get('amount')).toBe('123.45');
+  expect(query.get('checkout')).toBe('1');
+  expect(screen.queryByText('balance.insufficientFunds')).toBeNull();
+  expect(query.get('returnTo')).toBe('/subscriptions');
+});
+
+it('keeps the order screen when saving the order failed', async () => {
+  api.purchaseTariff.mockRejectedValue({
+    response: {
+      status: 402,
+      data: { detail: { code: 'insufficient_funds', cart_saved: false, missing_amount: 12345 } },
+    },
+  });
+  show();
+  const button = await screen.findByRole('button', { name: 'rv.pay.payBtn' });
+  await waitFor(() => expect((button as HTMLButtonElement).disabled).toBe(false));
+  fireEvent.click(button);
+  await waitFor(() => expect(api.purchaseTariff).toHaveBeenCalledOnce());
+  await waitFor(() => expect((button as HTMLButtonElement).disabled).toBe(false));
+  expect(screen.getByTestId('checkout-location').textContent).toBe('/');
+});
+
+it('confirms an individual server only against a fixed monthly wallet quote, never a recurring/cart path', async () => {
+  api.purchaseTariff.mockRejectedValue({
+    response: { status: 402, data: { detail: { cart_saved: true, missing_amount: 90000 } } },
+  });
+  show(false, false, 1, false, true);
+  const buy = screen.getByRole('button', { name: 'rv.pay.payBtn' });
+  await waitFor(() => expect((buy as HTMLButtonElement).disabled).toBe(false));
+  expect(api.previewTariffPurchase.mock.lastCall?.[0]).toMatchObject({
+    tariff_id: 7, period_days: 30, selected_device_limit: 1,
+  });
+  expect(api.previewTariffPurchase.mock.lastCall?.[0].traffic_gb).toBeUndefined();
+  expect(screen.queryByRole('combobox')).toBeNull();
+  expect(screen.queryByRole('button', { name: 'subscription.sbpRecurring.purchaseButton' })).toBeNull();
+  expect(api.previewRecurrentPurchase).not.toHaveBeenCalled();
+  fireEvent.click(buy);
+  await waitFor(() => expect(api.purchaseTariff).toHaveBeenCalledOnce());
+  expect(api.purchaseTariff.mock.lastCall).toEqual([
+    7, 30, undefined, undefined, expect.any(String), { selected_device_limit: 1, quote_id: 'quote-1' },
+  ]);
+  await waitFor(() => expect((buy as HTMLButtonElement).disabled).toBe(false));
+  expect(screen.getByTestId('checkout-location').textContent).toContain('/subscription/purchase');
+});
+
+it('keeps a paid private server in provisioning receipt and refreshes without purchasing again', async () => {
+  api.purchaseTariff.mockResolvedValue({
+    success: true, provisioning: true, subscription_id: 81,
+    subscription: { id: 81, status: 'provisioning', subscription_url: null },
+  });
+  privateApi.getSubscription.mockResolvedValue({
+    id: 81, tariff_id: 7, status: 'provisioning', subscription_url: null,
+  });
+  show(false, false, 1, false, true);
+  const buy = screen.getByRole('button', { name: 'rv.pay.payBtn' });
+  await waitFor(() => expect((buy as HTMLButtonElement).disabled).toBe(false));
+  fireEvent.click(buy);
+  await screen.findByText('rv.pick.individual.paidPreparing');
+  expect(screen.queryByRole('button', { name: 'rv.pay.payBtn' })).toBe(null);
+  expect(screen.queryByText('rv.pick.individual.paidReady')).toBe(null);
+  const check = await screen.findByRole('button', { name: 'rv.pick.individual.checkStatus' });
+  privateApi.getSubscription.mockResolvedValue({
+    id: 81, tariff_id: 7, status: 'active', subscription_url: 'https://example.test/own-link',
+  });
+  fireEvent.click(check);
+  await screen.findByText('rv.pick.individual.paidReady');
+  expect(api.purchaseTariff).toHaveBeenCalledOnce();
+});
+
+it('activates a prepaid individual period only against a confirmed zero quote', async () => {
+  const ordinaryQuote = api.previewTariffPurchase.getMockImplementation()!;
+  api.previewTariffPurchase.mockImplementation(async (params) => ({
+    ...await ordinaryQuote(params), first_period_prepaid: true,
+    total_kopeks: 0, missing_kopeks: 0, renewal_period_price_kopeks: 90000,
+  }));
+  api.purchaseTariff.mockResolvedValue({
+    success: true, first_period_prepaid: true, charged_amount: 0, provisioning: true, subscription_id: 81,
+  });
+  privateApi.getSubscription.mockResolvedValue(null);
+  show(false, false, 1, false, true, true);
+  expect(screen.getByText('rv.pick.individual.firstPrepaid')).toBeTruthy();
+  expect(screen.queryByText('rv.pay.topUpNeeded')).toBe(null);
+  expect(screen.queryByRole('button', { name: 'rv.pay.payBtn' })).toBe(null);
+  const activate = screen.getByRole('button', { name: 'rv.pick.individual.activate' });
+  await waitFor(() => expect((activate as HTMLButtonElement).disabled).toBe(false));
+  expect(api.purchaseTariff).not.toHaveBeenCalled();
+  fireEvent.click(activate);
+  await screen.findByText('rv.pick.individual.activationPreparing');
+  expect(api.purchaseTariff).toHaveBeenCalledOnce();
+});

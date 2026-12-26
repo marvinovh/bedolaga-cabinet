@@ -71,7 +71,7 @@ export function StatCard({
   //   значение отдельной строкой во всю ширину. Рядом с чипом места не хватало ни
   //   сумме («100,0…», «12 34…» — цифры пропадали), ни подписи («Всего заработа…»).
   return (
-    <div className="h-full rounded-[18px] border-2 border-dark-700 bg-dark-900 p-3.5 transition-colors [container:stat-tile/inline-size] sm:px-[18px] sm:py-4">
+    <div data-snow-surface="" className="h-full rounded-[18px] border-2 border-dark-700 bg-dark-900 p-3.5 transition-colors [container:stat-tile/inline-size] sm:px-[18px] sm:py-4">
       <div className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-1.5 gap-y-1.5 tile-wide:gap-x-2.5">
         <div
           className={cn(

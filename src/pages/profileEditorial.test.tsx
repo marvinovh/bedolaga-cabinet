@@ -6,6 +6,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
   requestEmailChange: vi.fn(),
+  applyReissuedSession: vi.fn(),
+  confirmDestructive: vi.fn(),
+  logoutAll: vi.fn(),
   verifyEmailChange: vi.fn(),
   getMe: vi.fn(),
   updateSettings: vi.fn(),
@@ -39,12 +42,14 @@ vi.mock('react-i18next', () => ({
   useTranslation: () => ({ t: (key: string) => key, i18n: { language: 'ru' } }),
 }));
 vi.mock('@/store/auth', () => ({
+  applyReissuedSession: mocks.applyReissuedSession,
   useAuthStore: (select: (state: unknown) => unknown) =>
     select({ user, setUser: mocks.setUser, logout: mocks.logout }),
 }));
 vi.mock('@/api/auth', () => ({
   authApi: {
     requestEmailChange: mocks.requestEmailChange,
+    logoutAll: mocks.logoutAll,
     verifyEmailChange: mocks.verifyEmailChange,
     getMe: mocks.getMe,
     getMyAvatar: () => Promise.resolve({ photo_url: null }),
@@ -62,6 +67,7 @@ vi.mock('@/hooks/useTheme', () => ({
   useTheme: () => ({ isDark: true, toggleTheme: mocks.toggleTheme }),
 }));
 vi.mock('@/platform', () => ({
+  useDestructiveConfirm: () => mocks.confirmDestructive,
   usePlatform: () => ({
     platform: mocks.telegram ? 'telegram' : 'web',
     haptic: { impact: vi.fn() },
@@ -93,6 +99,7 @@ function renderProfile(emailEnabled = true, themes = { dark: true, light: true }
       <MemoryRouter initialEntries={['/profile']}>
         <Routes>
           <Route path="/profile" element={<Profile />} />
+          <Route path="/login" element={<p>Login screen</p>} />
           <Route path="/profile/accounts" element={<p>Connected accounts screen</p>} />
         </Routes>
       </MemoryRouter>
@@ -108,7 +115,9 @@ beforeEach(() => {
   mocks.getSettings.mockResolvedValue(settings);
   mocks.updateSettings.mockResolvedValue(settings);
   mocks.requestEmailChange.mockResolvedValue({ expires_in_minutes: 10 });
-  mocks.verifyEmailChange.mockResolvedValue({});
+  mocks.verifyEmailChange.mockResolvedValue({session:{access_token:'mock-access',refresh_token:'mock-refresh'}});
+  mocks.confirmDestructive.mockResolvedValue(true);
+  mocks.logoutAll.mockResolvedValue({message:'ok',revoked_sessions:2});
   mocks.getMe.mockResolvedValue({ ...user, email: 'new@example.com' });
 });
 afterEach(cleanup);
@@ -128,7 +137,16 @@ describe('editorial profile keeps account settings functional', () => {
     await waitFor(() =>
       expect(mocks.setUser).toHaveBeenCalledWith({ ...user, email: 'new@example.com' }),
     );
+    expect(mocks.applyReissuedSession).toHaveBeenCalledWith({access_token:'mock-access',refresh_token:'mock-refresh'});
     expect(screen.getByText('profile.changeEmail.success')).toBeTruthy();
+  });
+
+  it('revokes all sessions only after confirmation', async () => {
+    renderProfile();
+    fireEvent.click(screen.getByRole('button',{name:'profile.sessions.logoutAll'}));
+    await waitFor(()=>expect(mocks.logoutAll).toHaveBeenCalledOnce());
+    expect(mocks.logout).toHaveBeenCalledWith({skipServer:true});
+    expect(await screen.findByText('Login screen')).toBeTruthy();
   });
 
   it('sends notification changes and preserves theme, documents and account navigation', async () => {

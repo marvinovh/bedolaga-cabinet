@@ -1,10 +1,11 @@
+import { Wrapped } from '@/components/wrapped/Wrapped';
 import { getLocalizedApiErrorMessage } from '@/utils/api-error-display';
 import { hasUnknownManagedTraffic } from '@/utils/trafficAccounting';
 import ManagedTrafficSummary from '@/components/subscription/ManagedTrafficSummary';
 import { useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
-import { Link } from 'react-router';
+import { Link, useNavigate } from 'react-router';
 
 import { balanceApi } from '@/api/balance';
 import { subscriptionApi } from '@/api/subscription';
@@ -17,6 +18,7 @@ import { useCurrency } from '@/hooks/useCurrency';
 
 import { formatLiteDate } from '@/utils/liteDate';
 import { liteStatus, type LiteAction } from '@/utils/liteStatus';
+import { isWorkingSubscription } from '@/utils/isWorkingSubscription';
 
 /** Единственное главное действие экрана — ссылкой или кнопкой, вид один. */
 const PRIMARY_ACTION_CLASS =
@@ -34,6 +36,7 @@ const PRIMARY_ACTION_CLASS =
  * оператора, и откатиться он должен мгновенно.
  */
 export default function DashboardLite() {
+  const navigate = useNavigate();
   const { t } = useTranslation();
   const { formatAmount, currencySymbol } = useCurrency();
 
@@ -80,8 +83,8 @@ export default function DashboardLite() {
   });
 
   const { data: devices } = useQuery({
-    queryKey: singleId ? ['devices', singleId] : ['devices'],
-    queryFn: () => subscriptionApi.getDevices(singleId),
+    queryKey: ['devices', subscription?.id],
+    queryFn: () => subscriptionApi.getDevices(subscription?.id),
     enabled: Boolean(subscription),
     staleTime: API.BALANCE_STALE_TIME_MS,
   });
@@ -101,11 +104,12 @@ export default function DashboardLite() {
 
   const activateTrial = useMutation({
     mutationFn: () => subscriptionApi.activateTrial(),
-    onSuccess: () => {
+    onSuccess: (activatedSubscription) => {
       setTrialError(null);
       for (const key of ['subscription', 'subscriptions-list', 'trial-info', 'balance']) {
         queryClient.invalidateQueries({ queryKey: [key] });
       }
+      navigate(`/connection?sub=${activatedSubscription.id}`);
     },
     onError: (error: unknown) => {
       setTrialError(getLocalizedApiErrorMessage(error, t('common.error'), t));
@@ -178,8 +182,10 @@ export default function DashboardLite() {
 
   return (
     <div className="mx-auto w-full max-w-lg">
+      <Wrapped />
       {hasMany ? (
         <ManySubscriptions
+          working={subscriptions.some(isWorkingSubscription)}
           items={subscriptions.map((item) => ({
             id: item.id,
             name: item.tariff_name,
@@ -244,7 +250,7 @@ export default function DashboardLite() {
         <LiteRowGroup>
           {subscription && (
             <LiteRow
-              to={`/connection?sub=${subscription.id}`}
+              to={`/subscriptions/${subscription.id}/devices`}
               label={t('lite.rows.devices', 'Устройства')}
               value={
                 subscription.device_limit > 0
@@ -291,6 +297,7 @@ export default function DashboardLite() {
 }
 
 interface ManySubscriptionsProps {
+  working: boolean;
   items: { id: number; name: string | null; endDate: string | null }[];
 }
 
@@ -299,13 +306,13 @@ interface ManySubscriptionsProps {
  * поэтому здесь — только выбор. Шкалы и кнопки действия тут нет намеренно:
  * они относятся к подписке, а не к их списку.
  */
-function ManySubscriptions({ items }: ManySubscriptionsProps) {
+function ManySubscriptions({ items, working }: ManySubscriptionsProps) {
   const { t } = useTranslation();
 
   return (
     <section className="pb-2 pt-8">
       <h1 className="text-[28px] font-bold leading-[1.15] tracking-tight text-dark-50">
-        {t('lite.status.many', 'Ваши подписки')}
+        {t('rv.vpn')} {t(working ? 'rv.works' : 'rv.notWorking').toLocaleLowerCase()}
       </h1>
       <div className="mt-6">
         <LiteRowGroup>

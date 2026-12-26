@@ -1,11 +1,13 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router';
 
 import { cn } from '@/lib/utils';
-import { isLogoPreloaded } from '@/api/branding';
+import { getCachedBranding, getLogoBlobUrl, isLogoPreloaded, preloadLogo } from '@/api/branding';
 import { useBranding } from '@/hooks/useBranding';
 
 interface BrandProps {
+  /** Только значок без ссылки для использования внутри кнопок. */
+  iconOnly?: boolean;
   className?: string;
   /** Размер квадрата лого, px */
   size?: number;
@@ -25,6 +27,7 @@ const BRAND_HOME_URL =
 
 /** Лого + название, с внутренней ссылкой для мобильной навигации. */
 export function Brand({
+  iconOnly = false,
   className,
   size = 36,
   onAccent = false,
@@ -34,7 +37,20 @@ export function Brand({
   radius,
 }: BrandProps) {
   const { appName, logoLetter, hasCustomLogo, logoUrl } = useBranding();
-  const [loaded, setLoaded] = useState(() => isLogoPreloaded());
+  const [loaded, setLoaded] = useState(() => Boolean(logoUrl && isLogoPreloaded()));
+  // Branding can be cached before its image finishes loading.
+  useEffect(() => {
+    if (!hasCustomLogo || logoUrl) return;
+    const cached = getCachedBranding();
+    if (!cached) return;
+    let active = true;
+    void preloadLogo(cached).then(() => {
+      if (active && getLogoBlobUrl()) setLoaded(true);
+    });
+    return () => {
+      active = false;
+    };
+  }, [hasCustomLogo, logoUrl]);
   const name = (appName || '').trim();
 
   const linkProps = {
@@ -78,7 +94,7 @@ export function Brand({
           />
         )}
       </span>
-      {name && (
+      {!iconOnly && name && (
         <span
           className={cn(
             'truncate text-[22px] font-bold lowercase leading-none tracking-[-0.01em]',
@@ -91,6 +107,8 @@ export function Brand({
       )}
     </>
   );
+
+  if (iconOnly) return content;
 
   return to ? (
     <Link to={to} {...linkProps}>

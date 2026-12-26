@@ -56,6 +56,7 @@ export function AppShell({ children }: AppShellProps) {
   const { t } = useTranslation();
   const location = useLocation();
   const isAdmin = useAuthStore((state) => state.isAdmin);
+  const userId = useAuthStore((state) => state.user?.id);
   const logout = useAuthStore((state) => state.logout);
   const { isFullscreen, safeAreaInset, contentSafeAreaInset, platform, isMobile } =
     useTelegramSDK();
@@ -66,7 +67,7 @@ export function AppShell({ children }: AppShellProps) {
   // Extracted hooks
   // useBranding тянет брендинг и включает fullscreen в Mini App — нужен и без вывода тут.
   useBranding();
-  const { referralEnabled, wheelEnabled, hasContests, hasPolls, giftEnabled } = useFeatureFlags();
+  const { referralEnabled, wheelEnabled, hasContests, hasPolls, giftEnabled, hasRaffles } = useFeatureFlags();
   const { lite } = useLiteMode();
   useScrollRestoration(isMobile);
   // Анимированный фон рендерит BackgroundHost в App (не перемонтируется при
@@ -106,6 +107,7 @@ export function AppShell({ children }: AppShellProps) {
     { path: '/balance', label: t('nav.balance'), icon: CreditCardIcon },
     ...(referralEnabled ? [{ path: '/referral', label: t('nav.referral'), icon: UsersIcon }] : []),
     ...(giftEnabled ? [{ path: '/gift', label: t('nav.gift'), icon: GiftIcon }] : []),
+    ...(hasRaffles ? [{ path: '/raffles', label: t('nav.raffles'), icon: GiftIcon }] : []),
     { path: '/support', label: t('nav.support'), icon: ChatIcon },
     { path: '/info', label: t('nav.info'), icon: InfoIcon },
   ];
@@ -136,6 +138,7 @@ export function AppShell({ children }: AppShellProps) {
         to={path}
         onClick={handleNavClick}
         aria-label={label}
+        data-onboarding-fallback={path === '/' ? 'welcome' : undefined}
         aria-current={active ? 'page' : undefined}
         className={cn(
           // Как на лендинге: обычный шрифт 15px, подчёркивание при наведении;
@@ -173,9 +176,12 @@ export function AppShell({ children }: AppShellProps) {
           скроллбара, и капсула по центру прыгала бы на полширины скроллбара при
           переходах между страницами со скроллом и без. 100vw даёт ту же ось
           центрирования, что и у body (тоже 100vw). */}
-      {isAdminRoute && <AdminSidebar />}
-      {isAdminRoute && adminMenuOpen && (
-        <AdminSidebar drawer onClose={() => setAdminMenuOpen(false)} />
+      {isAdminRoute && (
+        <AdminSidebar
+          key={userId}
+          drawerOpen={adminMenuOpen}
+          onClose={() => setAdminMenuOpen(false)}
+        />
       )}
       {/* Телефон: меню админки — кнопкой снизу (на компьютере — боковое меню) */}
       {isAdminRoute && !adminMenuOpen && (
@@ -295,6 +301,7 @@ export function AppShell({ children }: AppShellProps) {
         hasContests={hasContests}
         hasPolls={hasPolls}
         giftEnabled={giftEnabled}
+        hasRaffles={hasRaffles}
       />
 
       {/* Desktop spacer */}

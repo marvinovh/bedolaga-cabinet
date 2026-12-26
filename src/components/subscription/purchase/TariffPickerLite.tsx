@@ -7,6 +7,7 @@ import { usePromoDiscount } from '../../../hooks/usePromoDiscount';
 import type { Tariff } from '../../../types';
 import { dailyPriceQuote } from './dailyPrice';
 import { tariffAction } from './tariffAction';
+import { IndividualServerCard, isPublicTariffOption, useIndividualServerRequest } from './IndividualServerCard';
 import type { TariffPickerGridProps } from './TariffPickerGrid';
 
 /**
@@ -27,12 +28,16 @@ export function TariffPickerLite({
   isTariffsMode,
   isMultiTariff,
   subscriptionId,
+  switchSelection = false,
   onSelectTariff,
   onSwitchTariff,
+  onChooseCopy = onSelectTariff,
 }: TariffPickerGridProps) {
   const { t } = useTranslation();
   const { formatAmount, currencySymbol } = useCurrency();
   const { applyPromoDiscount } = usePromoDiscount();
+  const { query: individualServer, availability } = useIndividualServerRequest(!switchSelection);
+  const privateTariffId = individualServer.data?.request?.tariff_id;
 
   const formatPrice = (kopeks: number) =>
     kopeks === 0
@@ -69,7 +74,7 @@ export function TariffPickerLite({
 
   return (
     <div className="divide-y divide-dark-700/40">
-      {tariffs.map((tariff) => {
+      {tariffs.filter((tariff) => isPublicTariffOption(tariff, privateTariffId)).map((tariff) => {
         const action = tariffAction({
           tariff,
           subscription,
@@ -91,6 +96,11 @@ export function TariffPickerLite({
                 {isCurrent && (
                   <span className="shrink-0 text-[13px] text-dark-400">
                     {t('lite.tariff.current', 'сейчас')}
+                  </span>
+                )}
+                {action === 'chooseCopy' && (
+                  <span className="shrink-0 text-[13px] text-dark-400">
+                    {t('subscription.copies.owned')}
                   </span>
                 )}
               </span>
@@ -129,7 +139,11 @@ export function TariffPickerLite({
             key={tariff.id}
             type="button"
             onClick={() =>
-              action === 'switch' ? onSwitchTariff(tariff.id) : onSelectTariff(tariff)
+              action === 'switch'
+                ? onSwitchTariff(tariff.id)
+                : action === 'chooseCopy'
+                  ? onChooseCopy(tariff)
+                  : onSelectTariff(tariff)
             }
             className="flex w-full items-center justify-between gap-4 py-4 text-left transition-colors hover:text-dark-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-400"
           >
@@ -137,6 +151,18 @@ export function TariffPickerLite({
           </button>
         );
       })}
+      {!switchSelection && availability === 'enabled' && (
+        <section>
+          <p className="rv-kicker pt-5">{t('rv.pick.special')}</p>
+          <IndividualServerCard
+            lite
+            tariffs={purchaseOptions && 'tariffs' in purchaseOptions
+                  ? purchaseOptions.individual_server_tariffs ?? []
+                  : []}
+            onCheckout={onSelectTariff}
+          />
+        </section>
+      )}
     </div>
   );
 }

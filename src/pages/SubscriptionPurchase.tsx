@@ -1,5 +1,8 @@
+import { resolvePayHotTarget } from '@/utils/payhotRecurring';
+import { TariffCopyChoiceSheet } from '../components/subscription/purchase/TariffCopyChoiceSheet';
+import { findIndividualOffer, useIndividualServerRequest } from '@/components/subscription/purchase/IndividualServerCard';
 import { resolveCisPayTarget } from '@/utils/cispayRecurring';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { useSearchParams } from 'react-router';
@@ -23,7 +26,8 @@ import { PageSkeleton, Skeleton } from '@/components/ui/skeleton';
 
 export default function SubscriptionPurchase() {
   const { t } = useTranslation();
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const individualLinkId = Number(searchParams.get('individualServer'));
   const subscriptionId = searchParams.get('subscriptionId')
     ? parseInt(searchParams.get('subscriptionId')!, 10)
     : undefined;
@@ -79,7 +83,41 @@ export default function SubscriptionPurchase() {
   // Tariffs mode state
   const [selectedTariff, setSelectedTariff] = useState<Tariff | null>(null);
   const [selectedPeriodDays, setSelectedPeriodDays] = useState<number | undefined>();
+  const [copyChoiceTariff, setCopyChoiceTariff] = useState<Tariff | null>(null);
+  const [buyAsCopy, setBuyAsCopy] = useState(false);
   const [showTariffPurchase, setShowTariffPurchase] = useState(false);
+  const { query: individualRequest, availability: individualAvailability } =
+    useIndividualServerRequest(individualLinkId > 0 || (selectedTariff?.is_individual_server === true && showTariffPurchase));
+  const approvedIndividual = individualRequest.data?.request;
+  const allowedTariffPurchase = showTariffPurchase && (!selectedTariff?.is_individual_server
+    || (individualAvailability === 'enabled' && approvedIndividual?.status === 'approved'
+      && approvedIndividual.tariff_id === selectedTariff.id));
+  useEffect(() => {
+    if (!individualLinkId || individualAvailability !== 'enabled' || !purchaseOptions
+      || !('individual_server_tariffs' in purchaseOptions)) return;
+    const offer = findIndividualOffer(approvedIndividual, purchaseOptions.individual_server_tariffs ?? []);
+    if (!offer || offer.tariff.id !== individualLinkId) return;
+    setSelectedTariff(offer.tariff);
+    setSelectedPeriodDays(offer.period.days);
+    setShowTariffPurchase(true);
+  }, [approvedIndividual, individualAvailability, individualLinkId, purchaseOptions]);
+  const closePurchase = () => {
+    setShowTariffPurchase(false);
+    if (individualLinkId > 0) setSearchParams((previous) => {
+      const next = new URLSearchParams(previous);
+      next.delete('individualServer');
+      return next;
+    }, { replace: true });
+  };
+  useEffect(() => {
+    const tariffId = Number(searchParams.get('tariff'));
+    const tariff = tariffs.find((item) => item.id === tariffId && !item.is_individual_server);
+    if (tariff) {
+      setSelectedTariff(tariff);
+      setShowTariffPurchase(true);
+    }
+  }, [searchParams, purchaseOptions]);
+
   // (selectedTariffPeriod / customDays / customTrafficGb / useCustomDays /
   //  useCustomTraffic moved into <TariffPurchaseForm>; form remounts with
   //  fresh state via key=tariff.id when the parent picks a new tariff)
@@ -95,6 +133,8 @@ export default function SubscriptionPurchase() {
     // setShowPurchaseForm moved into <ClassicPurchaseWizard>'s own useCloseOnSuccessNotification
     setShowTariffPurchase(false);
     setSwitchTariffId(null);
+    setCopyChoiceTariff(null);
+    setBuyAsCopy(false);
 
     setSelectedTariff(null);
     // (selectedTariffPeriod lives inside <TariffPurchaseForm> now; unmount clears it)
@@ -153,7 +193,7 @@ export default function SubscriptionPurchase() {
       purchaseOptions.subscription_on_free_tariff
     );
 
-  if (isScopedSwitch && subscription && !showTariffPurchase) {
+  if (isScopedSwitch && subscription && !allowedTariffPurchase) {
     return (
       <div className="space-y-6">
         <header className="flex items-start gap-3">
@@ -227,11 +267,11 @@ export default function SubscriptionPurchase() {
   return (
     <div className="space-y-4 lg:space-y-6">
       {/* Header: шаг оплаты — «Оплата» (макет 06), витрина — «Выбери свой тариф» (05) */}
-      {showTariffPurchase && selectedTariff ? (
+      {allowedTariffPurchase && selectedTariff ? (
         <div className="flex items-center gap-3">
           <button
             type="button"
-            onClick={() => setShowTariffPurchase(false)}
+            onClick={closePurchase}
             className="rv-ibtn transition-colors hover:border-dark-600"
             aria-label={t('common.back')}
           >
@@ -376,7 +416,7 @@ export default function SubscriptionPurchase() {
             }}
           />
 
-          {!showTariffPurchase ? (
+          {!allowedTariffPurchase ? (
             <TariffPicker
               tariffs={tariffs}
               subscription={subscription}
@@ -385,26 +425,32 @@ export default function SubscriptionPurchase() {
               isMultiTariff={isMultiTariff}
               subscriptionId={subscriptionId}
               onSelectTariff={(tariff, periodDays) => {
+                setBuyAsCopy(false);
                 setSelectedTariff(tariff);
                 setSelectedPeriodDays(periodDays);
                 setShowTariffPurchase(true);
               }}
               onSwitchTariff={(tariffId) => setSwitchTariffId(tariffId)}
+              onChooseCopy={setCopyChoiceTariff}
             />
           ) : (
             selectedTariff && (
               /* Tariff Purchase Form (extracted into its own component) */
               <TariffPurchaseForm
-                key={selectedTariff.id}
+                key={`${selectedTariff.id}:${buyAsCopy}`}
+                asCopy={buyAsCopy}
+                payhotPurchaseEnabled={purchaseOptions?.payhot_recurrent_enabled === true}
+                payhotMethods={purchaseOptions?.payhot_recurrent_methods ?? []}
+                payhotSubscriptionId={buyAsCopy ? undefined : resolvePayHotTarget(subscriptionId, subscription, selectedTariff.id, isMultiTariff)}
                 initialPeriodDays={selectedPeriodDays}
-                cispaySubscriptionId={resolveCisPayTarget(
+                cispaySubscriptionId={buyAsCopy ? undefined : resolveCisPayTarget(
                   subscriptionId,
                   subscription,
                   selectedTariff.id,
                   isMultiTariff,
                 )}
                 tariff={selectedTariff}
-                subscriptionId={subscriptionId}
+                subscriptionId={selectedTariff.is_individual_server || buyAsCopy ? undefined : subscriptionId}
                 balanceKopeks={purchaseOptions?.balance_kopeks}
                 sbpPurchaseEnabled={
                   isTariffsMode &&
@@ -430,8 +476,9 @@ export default function SubscriptionPurchase() {
                   purchaseOptions.cashera_recurrent_enabled === true
                 }
                 onBack={() => {
-                  setShowTariffPurchase(false);
+                  closePurchase();
                   setSelectedTariff(null);
+                  setBuyAsCopy(false);
                 }}
               />
             )
@@ -439,6 +486,11 @@ export default function SubscriptionPurchase() {
         </div>
       )}
 
+      {copyChoiceTariff && (
+        <TariffCopyChoiceSheet tariff={copyChoiceTariff} subscriptions={multiSubData?.subscriptions}
+          onClose={() => setCopyChoiceTariff(null)}
+          onBuyAnother={(tariff) => { setCopyChoiceTariff(null); setBuyAsCopy(true); setSelectedTariff(tariff); setSelectedPeriodDays(undefined); setShowTariffPurchase(true); }} />
+      )}
       {/* Purchase/Extend Section - Classic Mode */}
       {classicOptions && classicOptions.periods.length > 0 && (
         <ClassicPurchaseWizard

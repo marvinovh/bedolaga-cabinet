@@ -4,8 +4,9 @@ import type { DropdownOption } from '@/components/admin/bulkActions/DropdownSele
 import { CheckIcon, ChevronDownIcon, FilterIcon } from '@/components/icons';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/primitives';
 import { cn } from '@/lib/utils';
+import { parseAppHoursRange } from '@/pages/adminUsers/usersListState';
 
-export type FilterKey = 'status' | 'sub' | 'tariff' | 'group' | 'campaign';
+export type FilterKey = 'status' | 'sub' | 'tariff' | 'group' | 'campaign' | 'richApp' | 'richAppHours';
 
 export interface FilterField {
   key: FilterKey;
@@ -26,6 +27,48 @@ interface FiltersPopoverProps {
   fields: FilterField[];
   onChange: (key: FilterKey, value: string) => void;
   onReset: () => void;
+}
+
+function AppHoursRangeForm({
+  id, field, onApply,
+}: { id: string; field: FilterField; onApply: (value: string) => void }) {
+  const { t } = useTranslation();
+  const bounds = parseAppHoursRange(field.value);
+  const [from, setFrom] = useState(bounds?.from?.toString() ?? '');
+  const [to, setTo] = useState(bounds?.to?.toString() ?? '');
+  const [error, setError] = useState(false);
+  return (
+    <form
+      id={id}
+      className="mb-1 ml-2.5 mt-0.5 border-l border-dark-700/70 py-2 pl-3 pr-2"
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (!from.trim() && !to.trim()) { onApply(''); return; }
+        const result = parseAppHoursRange(`${from}:${to}`);
+        if (!result) { setError(true); return; }
+        onApply(result.value);
+      }}
+    >
+      <div className="grid grid-cols-2 gap-2">
+        <label className="min-w-0 text-xs text-dark-400">
+          {t('admin.users.appUsage.minimum')}
+          <input className="input mt-1 min-w-0" inputMode="decimal" maxLength={11} value={from}
+            aria-invalid={error} aria-describedby={error ? `${id}-error` : undefined}
+            onChange={(event) => { setFrom(event.target.value); setError(false); }} />
+        </label>
+        <label className="min-w-0 text-xs text-dark-400">
+          {t('admin.users.appUsage.maximum')}
+          <input className="input mt-1 min-w-0" inputMode="decimal" maxLength={11} value={to}
+            aria-invalid={error} aria-describedby={error ? `${id}-error` : undefined}
+            onChange={(event) => { setTo(event.target.value); setError(false); }} />
+        </label>
+      </div>
+      {error && <p id={`${id}-error`} role="alert" className="mt-2 text-xs text-error-400">{t('admin.users.appUsage.invalid')}</p>}
+      <button type="submit" className="btn-secondary mt-2 min-h-0 px-3 py-1.5 text-xs">
+        {t('admin.users.appUsage.apply')}
+      </button>
+    </form>
+  );
 }
 
 export function currentLabel(field: FilterField): string {
@@ -122,7 +165,12 @@ export function FiltersPopover({ fields, onChange, onReset }: FiltersPopoverProp
                     )}
                   />
                 </button>
-                {open && (
+                {open && (field.key === 'richAppHours' ? (
+                  <AppHoursRangeForm
+                    key={field.value} id={listId} field={field}
+                    onApply={(value) => { onChange(field.key, value); setExpanded(null); }}
+                  />
+                ) : (
                   <div
                     id={listId}
                     role="radiogroup"
@@ -155,7 +203,7 @@ export function FiltersPopover({ fields, onChange, onReset }: FiltersPopoverProp
                       );
                     })}
                   </div>
-                )}
+                ))}
               </div>
             );
           })}

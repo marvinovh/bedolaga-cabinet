@@ -1,116 +1,124 @@
 import { useState } from 'react';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
+
+import { subscriptionApi } from '@/api/subscription';
 import { TrashIcon } from '@/components/icons';
-import { subscriptionApi } from '../../../api/subscription';
-import { usePlatform } from '../../../platform';
-import { useDestructiveConfirm } from '../../../platform/hooks/useNativeDialog';
+import {
+  Dialog,
+  DialogClose,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogTitle,
+  DialogTrigger,
+} from '@/components/primitives/Dialog';
+import { useToast } from '@/components/Toast';
+import type { SubscriptionsListResponse } from '@/types';
+import { getLocalizedApiErrorMessage } from '@/utils/api-error-display';
 
-// ──────────────────────────────────────────────────────────────────
-// Delete-subscription sheet. Telegram path goes through the native
-// destructive dialog and skips the inline expand; the web path expands
-// an inline confirm panel with two buttons.
-//
-// Self-owns deleteLoading; parent only supplies the id, theme colour
-// hints, open-state, and the onDeleted callback (used for navigate +
-// invalidate after the API resolves).
-// ──────────────────────────────────────────────────────────────────
-
-export interface DeleteSubscriptionSheetProps {
-  subscriptionId: number;
-  open: boolean;
-  onOpen: () => void;
-  onClose: () => void;
-  onDeleted: () => void;
-  /** color/background tokens already resolved from glassTheme */
-  textSecondary: string;
+export function canDeleteSubscription(status: string) {
+  return status === 'expired' || status === 'disabled';
 }
 
-export function DeleteSubscriptionSheet({
-  subscriptionId,
-  open,
-  onOpen,
-  onClose,
-  onDeleted,
-  textSecondary,
-}: DeleteSubscriptionSheetProps) {
+interface DeleteSubscriptionSheetProps {
+  subscription: { id: number; tariff_name?: string | null };
+  onDeleted?: () => void;
+}
+
+export function DeleteSubscriptionSheet({ subscription, onDeleted }: DeleteSubscriptionSheetProps) {
   const { t } = useTranslation();
-  const { platform } = usePlatform();
-  const destructiveConfirm = useDestructiveConfirm();
-  const [deleteLoading, setDeleteLoading] = useState(false);
+  const queryClient = useQueryClient();
+  const { showToast } = useToast();
+  const [open, setOpen] = useState(false);
 
-  const performDelete = async () => {
-    setDeleteLoading(true);
-    try {
-      await subscriptionApi.deleteSubscription(subscriptionId);
-      onDeleted();
-    } catch {
-      setDeleteLoading(false);
-      onClose();
-    }
-  };
-
-  const handleTriggerClick = async () => {
-    if (platform === 'telegram') {
-      const confirmed = await destructiveConfirm(
-        t(
-          'subscription.deleteWarning',
-          'Подписка будет удалена безвозвратно. Все данные, устройства и настройки будут потеряны.',
-        ),
-        t('subscription.confirmDelete', 'Да, удалить'),
-        t('subscription.deleteTitle', 'Удалить подписку?'),
+  const deletion = useMutation({
+    networkMode: 'always',
+    retry: false,
+    mutationFn: () => subscriptionApi.deleteSubscription(subscription.id),
+    onSuccess: async () => {
+      const listKey = ['subscriptions-list'];
+      await queryClient.cancelQueries({ queryKey: listKey });
+      queryClient.setQueryData<SubscriptionsListResponse>(
+        listKey,
+        (current) =>
+          current && {
+            ...current,
+            subscriptions: current.subscriptions.filter((item) => item.id !== subscription.id),
+          },
       );
-      if (!confirmed) return;
-      await performDelete();
-    } else {
-      onOpen();
-    }
-  };
-
-  if (!open) {
-    return (
-      <button
-        onClick={handleTriggerClick}
-        disabled={deleteLoading}
-        className="flex w-full items-center justify-center gap-2 rounded-2xl border border-error-400/20 bg-error-400/5 p-3.5 text-sm font-medium text-error-400 transition-colors hover:bg-error-400/10 disabled:opacity-50"
-      >
-        <TrashIcon className="h-4 w-4" />
-        {t('subscription.delete', 'Удалить подписку')}
-      </button>
-    );
-  }
+      void queryClient.invalidateQueries({ queryKey: listKey });
+      void queryClient.invalidateQueries({ queryKey: ['subscription'] });
+      void queryClient.invalidateQueries({ queryKey: ['trial-info'] });
+      setOpen(false);
+      showToast({ type: 'success', message: t('subscription.deleteSuccess') });
+      onDeleted?.();
+    },
+  });
 
   return (
-    <div
-      className="rounded-2xl border border-error-400/20 p-4"
-      style={{ background: 'rgba(255,59,92,0.04)' }}
+    <Dialog
+      open={open}
+      onOpenChange={(nextOpen) => {
+        if (deletion.isPending) return;
+        deletion.reset();
+        setOpen(nextOpen);
+      }}
     >
-      <div className="mb-3 text-sm font-semibold text-error-400">
-        {t('subscription.deleteTitle', 'Удалить подписку?')}
-      </div>
-      <div className="mb-4 text-xs" style={{ color: textSecondary }}>
-        {t(
-          'subscription.deleteWarning',
-          'Подписка будет удалена безвозвратно. Все данные, устройства и настройки будут потеряны. Это действие нельзя отменить.',
+      <DialogTrigger asChild>
+        <button type="button" className="btn-danger w-full cursor-pointer">
+          <TrashIcon className="h-4 w-4" aria-hidden="true" />
+          {t('subscription.deleteAction')}
+        </button>
+      </DialogTrigger>
+      <DialogContent
+        showCloseButton={false}
+        className="w-[calc(100%_-_2rem)] max-w-md translate-x-0 translate-y-0 [translate:-50%_-50%]"
+      >
+        <DialogTitle>{t('subscription.confirmDelete')}</DialogTitle>
+        <DialogDescription>
+          <span className="mb-1 block break-words font-medium text-dark-100">
+            {subscription.tariff_name || t('subscription.defaultName')}
+          </span>
+          {t('subscription.deleteWarning')}
+        </DialogDescription>
+        {deletion.isError && (
+          <p role="alert" className="text-sm text-error-400">
+            {getLocalizedApiErrorMessage(deletion.error, t('subscription.deleteError'), t)}
+          </p>
         )}
-      </div>
-      <div className="flex gap-2">
-        <button
-          onClick={performDelete}
-          disabled={deleteLoading}
-          className="flex-1 rounded-xl bg-error-500 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-error-600 disabled:opacity-50"
-        >
-          {deleteLoading
-            ? t('common.processing', 'Удаление...')
-            : t('subscription.confirmDelete', 'Да, удалить')}
-        </button>
-        <button
-          onClick={onClose}
-          className="flex-1 rounded-xl border border-dark-700 py-2.5 text-sm font-medium transition-colors hover:bg-dark-700"
-          style={{ color: textSecondary }}
-        >
-          {t('common.cancel', 'Отмена')}
-        </button>
-      </div>
-    </div>
+        <DialogFooter className="gap-2 sm:space-x-0">
+          <DialogClose asChild>
+            <button
+              type="button"
+              className="btn-secondary cursor-pointer"
+              disabled={deletion.isPending}
+            >
+              {t('common.cancel')}
+            </button>
+          </DialogClose>
+          <button
+            type="button"
+            className="btn bg-error-500 font-semibold text-white hover:bg-error-600 focus-visible:ring-error-500 enabled:cursor-pointer"
+            disabled={deletion.isPending}
+            aria-label={t('subscription.deleteAction')}
+            aria-busy={deletion.isPending}
+            onClick={() => deletion.mutate()}
+          >
+            <span className="relative">
+              <span className={deletion.isPending ? 'invisible' : undefined}>
+                {t('subscription.deleteAction')}
+              </span>
+              {deletion.isPending && (
+                <span
+                  aria-hidden="true"
+                  className="absolute inset-0 m-auto h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent motion-reduce:animate-none"
+                />
+              )}
+            </span>
+          </button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }

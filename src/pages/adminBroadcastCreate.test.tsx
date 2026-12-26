@@ -4,6 +4,8 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { PlatformProvider } from '@/platform/PlatformProvider';
+// Load the page during collection: cold module transformation is not part of a UI assertion.
+import AdminBroadcastCreate from './AdminBroadcastCreate';
 
 /**
  * Email-рассылка по промогруппе и одному человеку (issue бота #3271): раньше были
@@ -66,7 +68,6 @@ beforeEach(() => {
 afterEach(cleanup);
 
 async function renderPage(entry: string | { pathname: string; search: string; state: unknown }) {
-  const AdminBroadcastCreate = (await import('./AdminBroadcastCreate')).default;
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
     <QueryClientProvider client={client}>
@@ -74,6 +75,7 @@ async function renderPage(entry: string | { pathname: string; search: string; st
         <MemoryRouter initialEntries={[entry]}>
           <Routes>
             <Route path="/admin/broadcasts/create" element={<AdminBroadcastCreate />} />
+            <Route path="/admin/broadcasts" element={<div>list</div>} />
             <Route path="/admin/broadcasts/:id" element={<div>detail</div>} />
           </Routes>
         </MemoryRouter>
@@ -112,7 +114,7 @@ describe('AdminBroadcastCreate — email-адресаты', () => {
     fireEvent.change(screen.getByPlaceholderText('admin.broadcasts.emailContentPlaceholder'), {
       target: { value: '<p>Привет</p>' },
     });
-    fireEvent.click(screen.getByRole('button', { name: 'admin.broadcasts.send' }));
+    fireEvent.click(screen.getByRole('button', { name: 'rv.bc.send' }));
 
     await waitFor(() =>
       expect(api.createCombined).toHaveBeenCalledWith(
@@ -138,13 +140,13 @@ describe('AdminBroadcastCreate — email-адресаты', () => {
 
   it('промогруппы — отдельной группой фильтров email', async () => {
     await renderPage('/admin/broadcasts/create');
-    fireEvent.click(screen.getByText('admin.broadcasts.enableEmail'));
-    const fields = await screen.findAllByRole('combobox', {
-      name: 'admin.broadcasts.audience.field',
+    fireEvent.click(screen.getByRole('switch', { name: 'Email' }));
+    const field = await screen.findByRole('combobox', { name: 'admin.broadcasts.audience.field' });
+    fireEvent.change(field, { target: { value: 'promo_group' } });
+    await screen.findByRole('option', { name: 'Продвинутый' });
+    fireEvent.change(screen.getByRole('combobox', { name: 'admin.broadcasts.audience.value' }), {
+      target: { value: 'promo_group_7' },
     });
-    fireEvent.change(fields[1], { target: { value: 'promo_group' } });
-    const values = screen.getAllByRole('combobox', { name: 'admin.broadcasts.audience.value' });
-    fireEvent.change(values[1], { target: { value: 'promo_group_7' } });
 
     await waitFor(() =>
       expect(api.previewAudience).toHaveBeenCalledWith(
@@ -183,7 +185,7 @@ it('показывает отказ API, сохраняя текст рассы�
   fireEvent.change(screen.getByPlaceholderText('admin.broadcasts.emailContentPlaceholder'), {
     target: { value: 'Draft content' },
   });
-  fireEvent.click(screen.getByRole('button', { name: 'admin.broadcasts.send' }));
+  fireEvent.click(screen.getByRole('button', { name: 'rv.bc.send' }));
   expect((await screen.findByRole('alert')).textContent).toContain('Текст слишком длинный');
   expect(
     (screen.getByPlaceholderText('admin.broadcasts.emailContentPlaceholder') as HTMLTextAreaElement)
@@ -194,11 +196,12 @@ it('показывает отказ API, сохраняя текст рассы�
 it('проверяет длину подписи, позволяет длинный текст без медиа и не считает HTML-теги', async () => {
   api.uploadMedia.mockResolvedValue({ file_id: 'A'.repeat(32) });
   await renderPage('/admin/broadcasts/create');
+  fireEvent.click(screen.getByText('rv.bc.custom'));
   fireEvent.change(screen.getByRole('combobox', { name: 'admin.broadcasts.audience.field' }), {
     target: { value: 'basic' },
   });
   const input = screen.getByPlaceholderText('admin.broadcasts.messageTextPlaceholder');
-  const send = screen.getByRole('button', { name: 'admin.broadcasts.send' }) as HTMLButtonElement;
+  const send = screen.getByRole('button', { name: 'rv.bc.send' }) as HTMLButtonElement;
   fireEvent.change(input, { target: { value: 'x'.repeat(1100) } });
   expect(send.disabled).toBe(false);
   fireEvent.change(document.querySelector('input[type=file]') as HTMLInputElement, {
@@ -229,7 +232,8 @@ it('при частичном успехе двух каналов не отпр
     .mockResolvedValueOnce({ id: 900 })
     .mockRejectedValueOnce(new Error('Email unavailable'));
   await renderPage('/admin/broadcasts/create');
-  fireEvent.click(screen.getByText('admin.broadcasts.enableEmail'));
+  fireEvent.click(screen.getByRole('switch', { name: 'Email' }));
+  fireEvent.click(screen.getByText('rv.bc.custom'));
   const fields = screen.getAllByRole('combobox', { name: 'admin.broadcasts.audience.field' });
   for (const field of fields) fireEvent.change(field, { target: { value: 'basic' } });
   fireEvent.change(screen.getByPlaceholderText('admin.broadcasts.messageTextPlaceholder'), {
@@ -241,10 +245,59 @@ it('при частичном успехе двух каналов не отпр
   fireEvent.change(screen.getByPlaceholderText('admin.broadcasts.emailContentPlaceholder'), {
     target: { value: 'Email draft' },
   });
-  const send = screen.getByRole('button', { name: 'admin.broadcasts.send' }) as HTMLButtonElement;
+  const send = screen.getByRole('button', { name: 'rv.bc.send' }) as HTMLButtonElement;
   fireEvent.click(send);
   expect((await screen.findByRole('alert')).textContent).toContain('admin.broadcasts.partialSend');
   expect(send.disabled).toBe(true);
   fireEvent.click(send);
   expect(api.createCombined).toHaveBeenCalledTimes(2);
+});
+
+it('для Rich VPN по умолчанию выбирает все платформы и сохраняет выбор отдельно для каждого канала', async () => {
+  await renderPage('/admin/broadcasts/create');
+  fireEvent.click(screen.getByRole('switch', { name: 'Email' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Rich VPN App' }));
+  const fields = screen.getAllByRole('combobox', { name: 'admin.broadcasts.audience.field' });
+  fireEvent.change(fields[1], { target: { value: 'rich_app' } });
+  const [telegram, email] = screen.getAllByRole('combobox', {
+    name: 'admin.broadcasts.atomic.richAppPlatform',
+  }) as HTMLSelectElement[];
+  expect(Array.from(telegram.options, (option) => option.value)).toEqual([
+    'all',
+    'ios',
+    'android',
+    'windows',
+    'macos',
+    'linux',
+  ]);
+  expect(telegram.value).toBe('all');
+  expect(email.value).toBe('all');
+  const target = (channel: string, value: string) =>
+    expect.objectContaining({
+      channel,
+      audience: {
+        conditions: [expect.objectContaining({ field: 'rich_app', operator: 'eq', value })],
+      },
+    });
+  await waitFor(() => expect(api.previewAudience).toHaveBeenCalledWith(target('telegram', 'all')));
+  fireEvent.change(telegram, { target: { value: 'ios' } });
+  fireEvent.change(email, { target: { value: 'windows' } });
+  await waitFor(() => {
+    expect(api.previewAudience).toHaveBeenCalledWith(target('telegram', 'ios'));
+    expect(api.previewAudience).toHaveBeenCalledWith(target('email', 'windows'));
+  });
+  fireEvent.change(screen.getByPlaceholderText('admin.broadcasts.messageTextPlaceholder'), {
+    target: { value: 'Telegram draft' },
+  });
+  fireEvent.change(screen.getByPlaceholderText('admin.broadcasts.emailSubjectPlaceholder'), {
+    target: { value: 'Subject' },
+  });
+  fireEvent.change(screen.getByPlaceholderText('admin.broadcasts.emailContentPlaceholder'), {
+    target: { value: 'Email draft' },
+  });
+  fireEvent.click(screen.getByRole('button', { name: 'rv.bc.send' }));
+  await waitFor(() => {
+    expect(api.createCombined).toHaveBeenCalledWith(target('telegram', 'ios'));
+    expect(api.createCombined).toHaveBeenCalledWith(target('email', 'windows'));
+  });
 });

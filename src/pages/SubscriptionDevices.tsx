@@ -1,21 +1,30 @@
+import { ScopedSubscriptionView } from '@/components/subscription/manage/ScopedSubscriptionView';
 import { Link, useParams } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 
 import { subscriptionApi } from '../api/subscription';
 import { WebBackButton } from '../components/WebBackButton';
-import { DevicesPanel } from '../components/subscription/manage/DevicesPanel';
+import SubscriptionLite from './SubscriptionLite';
+import { useLiteMode } from '@/hooks/useLiteMode';
+import { useAuthStore } from '@/store/auth';
 import { ChevronRightIcon, PlusIcon } from '@/components/icons';
 import { PageSkeleton, Skeleton } from '@/components/ui/skeleton';
 
 /** «Мои устройства» — отдельный экран (макет «13 · Мои устройства»). */
 export default function SubscriptionDevices() {
+  const { lite } = useLiteMode();
+  return <ScopedSubscriptionView>{lite ? <SubscriptionLite devicesOnly /> : <RichSubscriptionDevices />}</ScopedSubscriptionView>;
+}
+
+function RichSubscriptionDevices() {
+  const userId = useAuthStore((state) => state.user?.id);
   const { t } = useTranslation();
   const { subscriptionId: idParam } = useParams<{ subscriptionId: string }>();
   const subscriptionId = idParam ? Number.parseInt(idParam, 10) : undefined;
 
   const { data: subResponse, isLoading } = useQuery({
-    queryKey: ['subscription', subscriptionId],
+    queryKey: ['subscription', subscriptionId, userId],
     queryFn: () => subscriptionApi.getSubscription(subscriptionId),
   });
   const { data: devicesData } = useQuery({
@@ -64,7 +73,7 @@ export default function SubscriptionDevices() {
       </section>
 
       <section className="bento-card !px-5 !py-4">
-        <DevicesPanel subscription={subscription} subscriptionId={subscription.id} />
+        <SubscriptionLite devicesOnly />
       </section>
 
       {subscription.subscription_url && (

@@ -2,6 +2,7 @@ import { useParams, useNavigate } from 'react-router';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { adminBroadcastsApi, type BroadcastChannel } from '../api/adminBroadcasts';
+import { richAppPlatforms } from '../components/broadcasts/richAppPlatforms';
 import { AdminBackButton } from '../components/admin';
 import {
   BroadcastDeliveryStats,
@@ -188,7 +189,7 @@ export default function AdminBroadcastDetail() {
                     active: t('admin.broadcasts.atomic.active', 'Активна'),
                     expired: t('admin.broadcasts.atomic.expired', 'Истекла'),
                     trial: t('admin.broadcasts.atomic.trial', 'Триальная'),
-                    paid: t('admin.broadcasts.atomic.paid', 'Оплаченная'),
+                    paid: t('admin.broadcasts.atomic.paid', 'Полная'),
                     zero: `0 ${t('common.units.gb')}`,
                     yes: t('common.yes', 'Да'),
                     no: t('common.no', 'Нет'),
@@ -275,7 +276,14 @@ export default function AdminBroadcastDetail() {
                         : t('admin.broadcasts.audience.and')}
                     </strong>
                   )}
-                  {condition.field === 'traffic_zero' ? (
+                  {condition.field === 'rich_app' ? (
+                    <>
+                      Rich VPN App · {t('admin.broadcasts.atomic.appInstalled', 'Установлено')} ·{' '}
+                      {condition.value === 'all'
+                        ? t('admin.broadcasts.atomic.allPlatforms', 'Все платформы')
+                        : richAppPlatforms[condition.value]}
+                    </>
+                  ) : condition.field === 'traffic_zero' ? (
                     fieldLabel
                   ) : (
                     <>

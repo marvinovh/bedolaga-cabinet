@@ -9,6 +9,7 @@ import { ONLINE_TICK_MS, isUserOnline } from './online';
 import { RelativeTime } from './RelativeTime';
 import { TrafficBar } from './TrafficBar';
 import { UserAvatar } from './UserAvatar';
+import { UserAppUsage } from './UserAppUsage';
 import { UserStatusChip } from './UserStatusChip';
 import { useMoney } from './useMoney';
 
@@ -19,7 +20,7 @@ interface UsersTableProps {
 
 // Колонки как в макете A2: пользователь · статус · тариф · до · трафик · баланс · был.
 const GRID =
-  'grid grid-cols-[minmax(0,1.5fr)_130px_minmax(0,1fr)_80px_minmax(0,1fr)_90px_110px] items-center gap-4 px-4';
+  'grid grid-cols-[minmax(0,1.5fr)_130px_minmax(0,1fr)_80px_minmax(0,1fr)_90px_105px_minmax(110px,1fr)] items-center gap-4 px-4';
 
 /** Сколько тарифов у человека сверх показанного в строке: `0` — показывать нечего. */
 export function extraTariffsCount(user: Pick<UserListItem, 'subscriptions'>): number {
@@ -64,6 +65,7 @@ export function UsersTable({ users, className }: UsersTableProps) {
         <span>{t('rv.au.traffic')}</span>
         <span className="text-right">{t('admin.users.columns.balance')}</span>
         <span>{t('rv.au.seen')}</span>
+        <span>{t('admin.users.appUsage.heading')}</span>
       </div>
       {users.map((user) => {
         return (
@@ -135,6 +137,7 @@ export function UsersTable({ users, className }: UsersTableProps) {
               {money(user.balance_rubles)}
             </span>
             <RelativeTime value={user.last_activity} />
+            <UserAppUsage user={user} />
           </Link>
         );
       })}

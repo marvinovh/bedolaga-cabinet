@@ -170,6 +170,7 @@ export function NewUserHome({
           <div className="flex flex-col gap-3 lg:flex-row lg:flex-wrap">
             <Link
               to={`/connection?sub=${trialSub?.id}`}
+              data-onboarding="connect-devices"
               className="btn rv-btn-lg rv-btn-ink w-full lg:w-auto"
             >
               <InkArrowBtn>
@@ -366,7 +367,7 @@ export function NewUserHome({
   const greeting = (
     <div className="flex flex-wrap items-center gap-2.5 lg:gap-3">
       <h1 className="sr-only">{t('dashboard.title')}</h1>
-      <p className="text-base font-medium text-dark-300 lg:text-lg">
+      <p data-onboarding="welcome" className="text-base font-medium text-dark-300 lg:text-lg">
         {userName ? t('rv.hi', { name: userName }) : t('rv.hiNoName')}
       </p>
       {groupName && (

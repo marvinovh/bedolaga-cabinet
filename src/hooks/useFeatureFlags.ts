@@ -6,6 +6,7 @@ import { referralApi } from '@/api/referral';
 import { wheelApi } from '@/api/wheel';
 import { contestsApi } from '@/api/contests';
 import { pollsApi } from '@/api/polls';
+import { rafflesApi } from '@/api/raffles';
 
 // Последние известные значения флагов. Пока запросы в полёте, флаги были
 // undefined -> табы «Рефералы»/«Колесо» появлялись с задержкой и нижняя
@@ -19,6 +20,7 @@ type CachedFlags = {
   hasContests?: boolean;
   hasPolls?: boolean;
   giftEnabled?: boolean;
+  hasRaffles?: boolean;
 };
 
 function readFlagsCache(): CachedFlags {
@@ -73,16 +75,37 @@ export function useFeatureFlags() {
     retry: false,
   });
 
+  // Розыгрыш виден, только когда бэкенд включил модуль и есть опубликованный
+  // активный или замороженный розыгрыш. Старый бэкенд без роута отвечает 404 —
+  // retry: false, пункт просто не появляется.
+  const { data: rafflesSummary, isFetching: rafflesFetching, isError: rafflesError } = useQuery({
+    queryKey: ['raffles-summary'],
+    queryFn: rafflesApi.getSummary,
+    enabled: isAuthenticated,
+    staleTime: 60000,
+    retry: false,
+  });
+
   const flags = {
     referralEnabled: referralTerms ? referralTerms.is_enabled : cached.referralEnabled,
     wheelEnabled: wheelConfig ? wheelConfig.is_enabled : cached.wheelEnabled,
     hasContests: contestsCount ? contestsCount.count > 0 : cached.hasContests,
     hasPolls: pollsCount ? pollsCount.count > 0 : cached.hasPolls,
     giftEnabled: giftConfig ? giftConfig.enabled : cached.giftEnabled,
+    // Never use a cached positive flag while the protected user module is unconfirmed.
+    hasRaffles: !rafflesFetching && !rafflesError && rafflesSummary?.enabled === true && rafflesSummary.has_visible === true,
   };
 
   useEffect(() => {
-    if (!referralTerms && !wheelConfig && !contestsCount && !pollsCount && !giftConfig) return;
+    if (
+      !referralTerms &&
+      !wheelConfig &&
+      !contestsCount &&
+      !pollsCount &&
+      !giftConfig &&
+      !rafflesSummary
+    )
+      return;
     try {
       localStorage.setItem(FLAGS_CACHE_KEY, JSON.stringify(flags));
     } catch {
@@ -95,6 +118,7 @@ export function useFeatureFlags() {
     flags.hasContests,
     flags.hasPolls,
     flags.giftEnabled,
+    flags.hasRaffles,
   ]);
 
   return flags;

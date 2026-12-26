@@ -17,6 +17,7 @@ import {
   VIEW_KEYS,
   applyView,
   naturalDirection,
+  parseAppHoursRange,
   sortDirection,
   viewFilterValue,
   withSort,
@@ -62,7 +63,7 @@ const STATUS_OPTIONS: StatusFilter[] = ['active', 'blocked', 'deleted'];
  * до отправки.
  */
 export function UsersToolbar({ state, onChange, options }: UsersToolbarProps) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const searchId = useId();
   const [text, setText] = useState(state.q);
   const wide = useWideScreen();
@@ -113,6 +114,15 @@ export function UsersToolbar({ state, onChange, options }: UsersToolbarProps) {
     { value: '', label: t(`admin.users.filterAny.${anyKey}`) },
     ...list,
   ];
+  const hours = parseAppHoursRange(state.richAppHours);
+  const formatHours = (number: number) => number.toLocaleString(i18n.language, { maximumFractionDigits: 3 });
+  const hourRangeLabel = !hours
+    ? t('admin.users.appUsage.any')
+    : hours.from === undefined
+      ? t('admin.users.appUsage.upTo', { value: formatHours(hours.to ?? 0) })
+      : hours.to === undefined
+        ? t('admin.users.appUsage.atLeast', { value: formatHours(hours.from) })
+        : t('admin.users.appUsage.range', { min: formatHours(hours.from), max: formatHours(hours.to) });
   const fields: FilterField[] = [
     {
       key: 'status',
@@ -155,9 +165,21 @@ export function UsersToolbar({ state, onChange, options }: UsersToolbarProps) {
       value: state.campaign,
       options: withAny(options.campaigns, 'campaign'),
     },
+    {
+      key: 'richApp',
+      label: 'Rich VPN App',
+      value: state.richApp,
+      options: [{ value: '', label: 'Все' }, { value: 'yes', label: 'Установлено' }],
+    },
+    {
+      key: 'richAppHours',
+      label: t('admin.users.appUsage.hours'),
+      value: state.richAppHours,
+      options: [{ value: state.richAppHours, label: hourRangeLabel }],
+    },
   ];
   const setFilter = (key: FilterKey, value: string) => patch({ [key]: value });
-  const clearFilters = () => patch({ status: '', sub: '', tariff: '', group: '', campaign: '' });
+  const clearFilters = () => patch({ status: '', sub: '', tariff: '', group: '', campaign: '', richApp: '', richAppHours: '' });
 
   // Пункт меню — ключ и направление сразу («Сначала новые»); привычное направление ключа первым в паре.
   const sortGroups: DropdownOption[][] = sortKeysForView(state.view).map((key: SortKey) => {

@@ -1,3 +1,4 @@
+import { ScopedSubscriptionView } from '@/components/subscription/manage/ScopedSubscriptionView';
 import { lazy, Suspense } from 'react';
 import { useSearchParams } from 'react-router';
 
@@ -25,7 +26,9 @@ export default function SubscriptionScreen() {
 
   return (
     <Suspense fallback={<PageSkeleton />}>
-      {lite && !forceFull ? <SubscriptionLite /> : <SubscriptionFull />}
+      <ScopedSubscriptionView>
+        {lite && !forceFull ? <SubscriptionLite /> : <SubscriptionFull />}
+      </ScopedSubscriptionView>
     </Suspense>
   );
 }

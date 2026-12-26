@@ -1,5 +1,46 @@
 # Changelog
 
+## [1.84.0](https://github.com/BEDOLAGA-DEV/bedolaga-cabinet/compare/v1.83.0...v1.84.0) (2026-12-25)
+
+
+### Features
+
+* **balance:** saved payment methods and device management ([f0022f4](https://github.com/BEDOLAGA-DEV/bedolaga-cabinet/commit/f0022f441eca18c65eca458a62062377a30112be))
+* **landing:** explain that a refunded purchase can no longer be activated ([f0022f4](https://github.com/BEDOLAGA-DEV/bedolaga-cabinet/commit/f0022f441eca18c65eca458a62062377a30112be))
+* **multi-tariff:** offer to renew or buy another copy of an owned tariff ([f0022f4](https://github.com/BEDOLAGA-DEV/bedolaga-cabinet/commit/f0022f441eca18c65eca458a62062377a30112be))
+* **raffles:** raffle section, tickets, consent page, admin pages and live draw panel ([f0022f4](https://github.com/BEDOLAGA-DEV/bedolaga-cabinet/commit/f0022f441eca18c65eca458a62062377a30112be))
+* **redirect:** open DoDo and Nimb app links ([f0022f4](https://github.com/BEDOLAGA-DEV/bedolaga-cabinet/commit/f0022f441eca18c65eca458a62062377a30112be))
+* **snow:** snow layer with drifts, snowballs and snowmen ([f0022f4](https://github.com/BEDOLAGA-DEV/bedolaga-cabinet/commit/f0022f441eca18c65eca458a62062377a30112be))
+* **subscription:** confirm a tariff switch with its terms and remaining limits ([f0022f4](https://github.com/BEDOLAGA-DEV/bedolaga-cabinet/commit/f0022f441eca18c65eca458a62062377a30112be))
+
+
+### Bug Fixes
+
+* **admin:** require write permissions on edit pages and explain why a campaign cannot be deleted ([f0022f4](https://github.com/BEDOLAGA-DEV/bedolaga-cabinet/commit/f0022f441eca18c65eca458a62062377a30112be))
+* **auth:** session handling across updates and token refresh ([f0022f4](https://github.com/BEDOLAGA-DEV/bedolaga-cabinet/commit/f0022f441eca18c65eca458a62062377a30112be))
+* **currency:** replace the unavailable exchange rate source ([f0022f4](https://github.com/BEDOLAGA-DEV/bedolaga-cabinet/commit/f0022f441eca18c65eca458a62062377a30112be))
+* gift links after payment, mobile ticket form, login back button and partner settings ([f0022f4](https://github.com/BEDOLAGA-DEV/bedolaga-cabinet/commit/f0022f441eca18c65eca458a62062377a30112be))
+* **i18n:** full subscription wording and Persian and Chinese corrections ([f0022f4](https://github.com/BEDOLAGA-DEV/bedolaga-cabinet/commit/f0022f441eca18c65eca458a62062377a30112be))
+* **tariffs:** edit the traffic top-up switch in the tariff editor ([f0022f4](https://github.com/BEDOLAGA-DEV/bedolaga-cabinet/commit/f0022f441eca18c65eca458a62062377a30112be))
+* **traffic:** admin card shows accounted usage and the paid period reset mode ([f0022f4](https://github.com/BEDOLAGA-DEV/bedolaga-cabinet/commit/f0022f441eca18c65eca458a62062377a30112be))
+* **ws:** keep the realtime connection alive and show Cashera, Lava and HOT Pay autopayment updates ([f0022f4](https://github.com/BEDOLAGA-DEV/bedolaga-cabinet/commit/f0022f441eca18c65eca458a62062377a30112be))
+
+## [1.83.0](https://github.com/BEDOLAGA-DEV/bedolaga-cabinet/compare/v1.82.1...v1.83.0) (2026-11-13)
+
+### Features
+
+* add HOT Pay checkout and recurring payment controls ([616b700](https://github.com/BEDOLAGA-DEV/bedolaga-cabinet/commit/616b7001bde240ec9f9bebd4d00b6609952d9ba4))
+* add scoped subscription mirror selection across cabinet ([f5a4e93](https://github.com/BEDOLAGA-DEV/bedolaga-cabinet/commit/f5a4e93b7386f598c51661d8d186957bafd832fa)), based on backend [PR #3369](https://github.com/BEDOLAGA-DEV/remnawave-bedolaga-telegram-bot/pull/3369).
+
+## [1.82.1](https://github.com/BEDOLAGA-DEV/bedolaga-cabinet/compare/v1.82.0...v1.82.1) (2026-11-12)
+
+### Bug Fixes
+
+* Configure CisPay autopay on the current subscription ([#654](https://github.com/BEDOLAGA-DEV/bedolaga-cabinet/pull/654)).
+* Allow tariff switching after traffic exhaustion ([50a2b7c](https://github.com/BEDOLAGA-DEV/bedolaga-cabinet/commit/50a2b7c640f617d28eef5e14c9d9f0eaeddf121c)).
+* Preserve renewal operation identity across retries ([0f38b78](https://github.com/BEDOLAGA-DEV/bedolaga-cabinet/commit/0f38b78aeab349bcb6ee99a96848c242c03fb712)).
+* Distinguish rejected traffic purchases from uncertain payments ([4c82fc8](https://github.com/BEDOLAGA-DEV/bedolaga-cabinet/commit/4c82fc81cbac2ed598e59755a726b3b1a0c42571)).
+
 ## [1.82.0](https://github.com/BEDOLAGA-DEV/bedolaga-cabinet/compare/v1.81.1...v1.82.0) (2026-11-03)
 
 

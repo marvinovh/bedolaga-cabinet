@@ -1,3 +1,4 @@
+import { IndividualServerHomeNotice } from '@/components/subscription/purchase/IndividualServerHomeNotice';
 import { useLiteMode } from '@/hooks/useLiteMode';
 
 import Dashboard from './Dashboard';
@@ -15,5 +16,10 @@ import DashboardLite from './DashboardLite';
 export default function HomeScreen() {
   const { lite } = useLiteMode();
 
-  return lite ? <DashboardLite /> : <Dashboard />;
+  return (
+    <>
+      <div className={lite ? 'mx-auto w-full max-w-lg' : undefined}><IndividualServerHomeNotice /></div>
+      {lite ? <DashboardLite /> : <Dashboard />}
+    </>
+  );
 }

@@ -1,0 +1,436 @@
+.dv-shell {
+  --dv-frame-rim: color-mix(in srgb, var(--rv-tx) 16%, var(--rv-bg));
+  --dv-sidebar: color-mix(in srgb, var(--rv-s1) 78%, var(--rv-bg));
+  --dv-window: var(--rv-bg);
+  --dv-frame-radius: 12px;
+  --dv-rail-size: 212px;
+  width: min(100% - 64px, 1300px);
+  display: grid;
+  grid-template-rows: auto 1fr;
+  gap: 14px;
+  margin-inline: auto;
+  padding-block: 20px 34px;
+}
+
+.dv-shell[data-platform="macos"] {
+  --dv-frame-radius: 23px;
+  --dv-sidebar: color-mix(in srgb, var(--rv-s2) 85%, transparent);
+  --dv-rail-size: 228px;
+}
+
+.dv-preview-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.dv-preview-label {
+  color: var(--rv-tx3);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.dv-platforms {
+  display: flex;
+  gap: 3px;
+  padding: 3px;
+  background: var(--rv-s1);
+  border: 1px solid var(--dv-frame-rim);
+  border-radius: 10px;
+}
+
+.dv-platforms button {
+  display: inline-flex;
+  min-height: 34px;
+  align-items: center;
+  gap: 6px;
+  padding-inline: 11px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  color: var(--rv-tx2);
+  font-size: 12px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.dv-platforms button[aria-pressed="true"] {
+  border-color: var(--rv-acc-tx);
+  background: var(--rv-acc-bg);
+  color: var(--rv-acc-tx);
+}
+
+.dv-platforms svg {
+  width: 15px;
+  height: 15px;
+}
+
+.dv-frame {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  border: 1px solid var(--dv-frame-rim);
+  border-radius: var(--dv-frame-radius);
+  background: var(--dv-window);
+  box-shadow:
+    0 30px 65px #0005,
+    0 5px 18px #0002;
+}
+
+.light .dv-frame {
+  box-shadow:
+    0 28px 60px #1112,
+    0 3px 12px #1111;
+}
+
+.dv-titlebar {
+  display: grid;
+  min-height: 60px;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 12px;
+  padding-inline: 17px 12px;
+  border-radius: var(--dv-frame-radius) var(--dv-frame-radius) 0 0;
+  border-bottom: 1px solid var(--dv-frame-rim);
+  background: var(--dv-sidebar);
+}
+
+.dv-window-brand {
+  display: inline-flex;
+  min-height: 42px;
+  align-items: center;
+  gap: 10px;
+  line-height: 1;
+  font-size: 21px;
+  font-weight: 800;
+  letter-spacing: -0.045em;
+}
+
+.dv-window-brand img {
+  border-radius: 7px;
+  background: var(--rv-ink);
+}
+.dv-window-title {
+  justify-self: start;
+  border-inline-start: 1px solid var(--dv-frame-rim);
+  padding-inline-start: 13px;
+  color: var(--rv-tx2);
+  font-size: 13px;
+  font-weight: 700;
+}
+.dv-window-actions {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.dv-demo,
+.dv-fullscreen {
+  display: inline-flex;
+  min-height: 42px;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  border-radius: 7px;
+  color: var(--rv-tx2);
+}
+.dv-demo {
+  padding-inline: 8px;
+  font-size: 12px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+.dv-demo i {
+  width: 7px;
+  height: 7px;
+  border: 1px solid var(--rv-acc-tx);
+  border-radius: 50%;
+}
+.dv-fullscreen {
+  width: 42px;
+}
+.dv-fullscreen svg {
+  width: 17px;
+  height: 17px;
+}
+
+.dv-workspace {
+  display: grid;
+  grid-template-columns: var(--dv-rail-size) minmax(0, 1fr);
+  align-items: stretch;
+  flex: 1;
+  min-width: 0;
+}
+
+.dv-sidebar {
+  border-inline-end: 1px solid var(--dv-frame-rim);
+  border-end-start-radius: var(--dv-frame-radius);
+  background: var(--dv-sidebar);
+  padding: 23px 13px;
+}
+
+.dv-navigation {
+  display: grid;
+  gap: 4px;
+  position: sticky;
+  top: 18px;
+}
+
+.dv-navigation a {
+  display: flex;
+  min-width: 0;
+  min-height: 43px;
+  align-items: center;
+  gap: 10px;
+  position: relative;
+  padding: 8px 11px;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  color: var(--rv-tx2);
+  font-size: 14px;
+  font-weight: 700;
+  transition:
+    background 0.16s,
+    color 0.16s;
+}
+
+.dv-navigation .dv-nav-icon {
+  width: 19px;
+  height: 19px;
+}
+.dv-navigation a[aria-current="page"] {
+  background: var(--rv-acc-bg);
+  color: var(--rv-acc-tx);
+}
+
+.dv-shell[data-platform="windows"] .dv-navigation a[aria-current="page"]::before {
+  content: "";
+  position: absolute;
+  inset-inline-start: 2px;
+  width: 2px;
+  height: 17px;
+  border-radius: 2px;
+  background: var(--rv-acc-tx);
+}
+
+.dv-shell[data-platform="macos"] .dv-titlebar {
+  grid-template-columns: minmax(140px, 1fr) auto minmax(140px, 1fr);
+  min-height: 65px;
+  background: color-mix(in srgb, var(--rv-s2) 76%, transparent);
+  box-shadow: inset 0 1px 0 #ffffff12;
+}
+
+.dv-shell[data-platform="macos"] .dv-window-brand {
+  justify-self: start;
+}
+.dv-shell[data-platform="macos"] .dv-window-actions {
+  justify-self: end;
+}
+.dv-shell[data-platform="macos"] .dv-window-title {
+  border: 0;
+  padding: 0;
+  color: var(--rv-tx);
+  font-size: 14px;
+}
+.dv-shell[data-platform="macos"] .dv-navigation a {
+  border-radius: 10px;
+}
+.dv-shell[data-platform="macos"] .dv-navigation a[aria-current="page"] {
+  border-color: color-mix(in srgb, var(--rv-acc-tx) 30%, transparent);
+}
+
+.dv-shell .mv-main {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  margin: 0;
+  padding: clamp(24px, 4.2vw, 60px);
+}
+
+.dv-shell .mv-main:not(:has(.mv-home-layout)) {
+  max-width: 860px;
+}
+
+.dv-shell .mv-home-layout {
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  gap: 18px;
+}
+
+.dv-shell .mv-home-details {
+  padding-top: 4px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.dv-shell .mv-hero {
+  min-width: 0;
+  padding: 28px 22px 25px;
+}
+.dv-shell .mv-hero-status h1 {
+  font-size: clamp(38px, 5vw, 65px);
+}
+.dv-shell .mv-hero-status {
+  min-height: 89px;
+}
+.dv-shell .mv-hero-status p {
+  font-size: 14px;
+}
+.dv-shell .mv-vpn-stage {
+  --mv-power-size: clamp(124px, 13vw, 178px);
+}
+.dv-shell .mv-power-label {
+  font-size: 25px;
+}
+.dv-shell .mv-row {
+  min-height: 65px;
+}
+.dv-shell .mv-membership h2 {
+  font-size: 69px;
+}
+.dv-session-options {
+  grid-column: 1 / -1;
+}
+
+.dv-shell .mv-hero::before {
+  background-size: 800px;
+}
+
+.dv-dialog {
+  inset: 50% auto auto 50%;
+  translate: -50% -50%;
+  --tw-translate-x: 0;
+  --tw-translate-y: 0;
+  width: min(100% - 30px, 520px);
+  margin: 0;
+  padding: 0;
+  display: block;
+  overflow: auto;
+  overscroll-behavior: contain;
+  border: 1px solid var(--mv-edge);
+  border-radius: 18px;
+  box-shadow: 0 18px 52px #0005;
+}
+
+.dv-dialog .mv-sheet-body {
+  padding: 12px 19px 20px;
+}
+#desktop-root .mv-toast-slot {
+  bottom: 25px;
+}
+
+@media (min-width: 1140px) {
+  .dv-shell .mv-home-layout {
+    grid-template-columns: minmax(0, 1fr) minmax(248px, 0.57fr);
+  }
+  .dv-shell .mv-home-details {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 18px;
+  }
+  .dv-shell .mv-hero {
+    padding-block: 34px 29px;
+  }
+}
+
+@media (max-width: 1040px) {
+  .dv-shell,
+  .dv-shell[data-platform="macos"] {
+    --dv-rail-size: 185px;
+    width: min(100% - 36px, 1300px);
+  }
+}
+
+@media (max-width: 780px) {
+  .dv-shell,
+  .dv-shell[data-platform="macos"] {
+    --dv-rail-size: 64px;
+    width: min(100% - 24px, 1300px);
+  }
+  .dv-sidebar {
+    padding: 14px 7px;
+  }
+  .dv-navigation a {
+    justify-content: center;
+    padding-inline: 0;
+  }
+  .dv-navigation a span {
+    display: none;
+  }
+  .dv-shell .mv-main {
+    padding: 20px 16px;
+  }
+}
+
+@media (max-width: 550px) {
+  .dv-preview-label {
+    display: none;
+  }
+  .dv-preview-bar {
+    justify-content: center;
+  }
+  .dv-shell,
+  .dv-shell[data-platform="macos"] {
+    --dv-rail-size: 52px;
+    padding-block: 10px 15px;
+  }
+  .dv-titlebar,
+  .dv-shell[data-platform="macos"] .dv-titlebar {
+    min-height: 53px;
+    grid-template-columns: minmax(0, 1fr) auto;
+    padding-inline: 9px 3px;
+    gap: 4px;
+  }
+  .dv-window-title {
+    display: none;
+  }
+  .dv-window-actions {
+    gap: 0;
+  }
+  .dv-window-brand {
+    font-size: 17px;
+    gap: 5px;
+  }
+  .dv-window-brand img {
+    width: 24px;
+    height: 24px;
+  }
+  .dv-demo {
+    font-size: 11px;
+    padding-inline: 5px;
+  }
+  .dv-fullscreen {
+    width: 35px;
+  }
+  .dv-shell .mv-main {
+    padding: 14px 8px;
+  }
+  .dv-shell .mv-home-details {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .dv-shell .mv-hero {
+    padding: 14px 8px;
+  }
+  .dv-shell .mv-hero-status {
+    min-height: 69px;
+  }
+  .dv-shell .mv-hero-status h1 {
+    font-size: clamp(29px, 6.8vw, 38px);
+  }
+  .dv-shell .mv-hero-status p {
+    font-size: 12px;
+  }
+  .dv-shell .mv-vpn-stage {
+    --mv-power-size: 111px;
+  }
+  .dv-shell .mv-membership h2 {
+    font-size: 48px;
+  }
+}
+
+@media (hover: hover) {
+  .dv-navigation a:hover,
+  .dv-demo:hover,
+  .dv-fullscreen:hover,
+  .dv-platforms button:not([aria-pressed="true"]):hover {
+    background: var(--rv-s3);
+  }
+}

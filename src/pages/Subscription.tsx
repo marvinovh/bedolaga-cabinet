@@ -1,4 +1,7 @@
-import { hasUnknownManagedTraffic } from '@/utils/trafficAccounting';
+import { useAuthStore } from '@/store/auth';
+import { useSubscriptionMirror } from '@/hooks/useSubscriptionMirror';
+import { MirrorSelector } from '@/components/connection/MirrorSelector';
+import { getTrafficAccounting } from '@/utils/trafficAccounting';
 import ManagedTrafficSummary from '@/components/subscription/ManagedTrafficSummary';
 import { uiLocale } from '@/utils/uiLocale';
 import { useState, useEffect, useRef, useCallback, useMemo } from 'react';
@@ -33,11 +36,15 @@ import { DeviceTopupSheet } from '../components/subscription/sheets/DeviceTopupS
 import { DeviceReductionSheet } from '../components/subscription/sheets/DeviceReductionSheet';
 import { TrafficTopupSheet } from '../components/subscription/sheets/TrafficTopupSheet';
 import { ServerManagementSheet } from '../components/subscription/sheets/ServerManagementSheet';
-import { DeleteSubscriptionSheet } from '../components/subscription/sheets/DeleteSubscriptionSheet';
+import {
+  canDeleteSubscription,
+  DeleteSubscriptionSheet,
+} from '../components/subscription/sheets/DeleteSubscriptionSheet';
 import { PageSkeleton, Skeleton } from '@/components/ui/skeleton';
 import { safeLocal } from '../utils/safeStorage';
 
 export default function Subscription() {
+  const userId = useAuthStore((state) => state.user?.id);
   const { t } = useTranslation();
   const queryClient = useQueryClient();
   const navigate = useNavigate();
@@ -47,7 +54,6 @@ export default function Subscription() {
   const g = getGlassColors(isDark);
   const haptic = useHaptic();
   const [copied, setCopied] = useState(false);
-  const [showDeleteSheet, setShowDeleteSheet] = useState(false);
 
   // Device/traffic topup state
   const [showDeviceTopup, setShowDeviceTopup] = useState(false);
@@ -82,14 +88,14 @@ export default function Subscription() {
   const isMultiTariff = multiSubData?.multi_tariff_enabled ?? false;
 
   const { data: subscriptionResponse, isLoading } = useQuery({
-    queryKey: ['subscription', subscriptionId],
+    queryKey: ['subscription', subscriptionId, userId],
     queryFn: () => subscriptionApi.getSubscription(subscriptionId),
     retry: false,
     staleTime: 0,
     refetchOnMount: 'always',
   });
   const { data: connectionLink, isLoading: isConnectionLinkLoading } = useQuery({
-    queryKey: ['connection-link', subscriptionId],
+    queryKey: ['connection-link', subscriptionId, userId],
     queryFn: () => subscriptionApi.getConnectionLink(subscriptionId),
     retry: false,
     staleTime: 0,
@@ -97,7 +103,7 @@ export default function Subscription() {
 
   // Extract subscription from response (null if no subscription)
   const subscription = subscriptionResponse?.subscription ?? null;
-  const displayedConnectionUrl = useMemo(
+  const canonicalConnectionUrl = useMemo(
     () =>
       resolveConnectionUrlForUi({
         mode: connectionLink?.connect_mode,
@@ -124,6 +130,12 @@ export default function Subscription() {
   const shouldHideConnectionLink =
     subscription?.hide_subscription_link || connectionLink?.hide_link;
 
+  const mirrorSelection = useSubscriptionMirror(
+    connectionLink,
+    canonicalConnectionUrl,
+    Boolean(subscription?.hide_subscription_link),
+  );
+  const displayedConnectionUrl = mirrorSelection.url;
   // Traffic zone (theme-aware) — called unconditionally at top level
   const usedPercent = trafficData?.traffic_used_percent ?? subscription?.traffic_used_percent ?? 0;
   const zone = useTrafficZone(usedPercent);
@@ -281,21 +293,27 @@ export default function Subscription() {
 
       {subscription ? (
         (() => {
-          const unknownTraffic = hasUnknownManagedTraffic(subscription, trafficData);
+          const {
+            isManaged,
+            remaining: managedRemaining,
+            nextRefresh,
+          } = getTrafficAccounting(subscription, trafficData);
+          const unknownTraffic = isManaged && managedRemaining === null;
           const usedGb = trafficData?.traffic_used_gb ?? subscription.traffic_used_gb;
           const isUnlimited =
             (trafficData?.is_unlimited ?? false) || subscription.traffic_limit_gb === 0;
           const limitGb = subscription.traffic_limit_gb;
-          const leftGb = Math.max(0, limitGb - usedGb);
+          const leftGb = managedRemaining ?? Math.max(0, limitGb - usedGb);
+          const remainingLabel = formatTraffic(leftGb);
+          const unitIndex = remainingLabel.lastIndexOf('\u00a0');
           const leftPct = Math.max(0, Math.min(100, 100 - usedPercent));
           const connectedDevices = devicesData?.total ?? 0;
           const unlimitedDevices = subscription.device_limit <= 0;
           const freeSlots = Math.max(0, subscription.device_limit - connectedDevices);
           const isAtDeviceLimit = !unlimitedDevices && freeSlots === 0;
-          const resetAt =
-            trafficData?.next_traffic_refresh_at ?? subscription.next_traffic_refresh_at;
-          const shortDate = (iso: string) =>
-            new Date(iso).toLocaleDateString(uiLocale(), { day: 'numeric', month: 'short' });
+          const statsLayout = nextRefresh
+            ? 'grid grid-cols-[minmax(0,auto)_minmax(0,1fr)] items-center gap-x-4'
+            : 'flex flex-col';
           const longDate = new Date(subscription.end_date).toLocaleDateString(uiLocale(), {
             day: 'numeric',
             month: 'long',
@@ -387,7 +405,9 @@ export default function Subscription() {
               </section>
 
               {/* ─── Трафик + Устройства ─── */}
-              <div className="grid grid-cols-2 gap-2.5 lg:col-span-2 lg:gap-5">
+              <div
+                className={`grid gap-2.5 lg:col-span-2 lg:gap-5 ${nextRefresh ? 'grid-cols-1 lg:grid-cols-2' : 'grid-cols-2'}`}
+              >
                 <section className="bento-card flex flex-col !p-4 sm:!p-5">
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-[15px] font-bold text-dark-100">{t('rv.traffic')}</span>
@@ -409,36 +429,60 @@ export default function Subscription() {
                       />
                     </button>
                   </div>
-                  <div className="mt-3 flex items-baseline gap-1.5">
-                    <span className="rv-num text-[44px] text-dark-100">
-                      {unknownTraffic ? (
-                        '—'
-                      ) : isUnlimited ? (
-                        <span className="font-[family-name:system-ui,sans-serif]">∞</span>
-                      ) : leftGb >= 10 ? (
-                        Math.floor(leftGb)
-                      ) : (
-                        formatTraffic(leftGb).split(/\s/)[0]
-                      )}
-                    </span>
-                    {!unknownTraffic && !isUnlimited && (
-                      <span className="text-sm text-dark-400">{t('rv.subp.gb')}</span>
-                    )}
-                  </div>
-                  {!unknownTraffic && !isUnlimited && (
-                    <div className={`rv-meter mt-3 ${trafficZone}`}>
-                      <i style={{ width: `${leftPct}%` }} />
-                    </div>
+                  {subscription.traffic_reset_mode && subscription.traffic_reset_mode !== 'NO_RESET' && (
+                    <p className="mt-2 text-xs text-dark-400">{t(`subscription.trafficReset.${subscription.traffic_reset_mode}`)}</p>
                   )}
-                  <p className="mt-2 text-[12px] leading-snug text-dark-400">
-                    {isUnlimited
-                      ? t('rv.usedGb', { amount: formatTraffic(usedGb) })
-                      : t('rv.subp.leftOf', { total: formatTraffic(limitGb) })}
-                    {!isUnlimited && resetAt
-                      ? ` · ${t('rv.subp.renewsOn', { date: shortDate(resetAt) })}`
-                      : ''}
-                  </p>
-                  <ManagedTrafficSummary subscription={subscription} refreshed={trafficData} />
+                  <div className={`mt-3 ${statsLayout}`}>
+                    <div className="flex min-w-0 flex-wrap items-baseline gap-x-1.5">
+                      <span className="rv-num break-words text-[44px] text-dark-100">
+                        {unknownTraffic ? (
+                          '—'
+                        ) : isUnlimited ? (
+                          <span className="font-[family-name:system-ui,sans-serif]">∞</span>
+                        ) : (
+                          remainingLabel.slice(0, unitIndex)
+                        )}
+                      </span>
+                      {!unknownTraffic && !isUnlimited && (
+                        <span className="text-sm text-dark-400">
+                          {remainingLabel.slice(unitIndex + 1)}
+                        </span>
+                      )}
+                    </div>
+                    <div className={nextRefresh ? 'min-w-0' : 'mt-3'}>
+                      {!unknownTraffic && !isUnlimited && (
+                        <div className={`rv-meter ${trafficZone}`}>
+                          <i style={{ width: `${leftPct}%` }} />
+                        </div>
+                      )}
+                      {!unknownTraffic && (
+                        <p className="mt-2 text-[12px] leading-snug text-dark-400">
+                          {isUnlimited
+                            ? t('rv.usedGb', { amount: formatTraffic(usedGb) })
+                            : t('rv.subp.leftOf', { total: formatTraffic(limitGb) })}
+                        </p>
+                      )}
+                      {nextRefresh && (
+                        <time
+                          dateTime={nextRefresh.toISOString()}
+                          className="mt-1 block text-[12px] font-medium leading-snug text-dark-200"
+                        >
+                          {t('rv.subp.renewsOn', {
+                            date: nextRefresh.toLocaleDateString(uiLocale(), {
+                              day: 'numeric',
+                              month: 'short',
+                              year: 'numeric',
+                            }),
+                          })}
+                        </time>
+                      )}
+                    </div>
+                  </div>
+                  <ManagedTrafficSummary
+                    subscription={subscription}
+                    refreshed={trafficData}
+                    variant="breakdown"
+                  />
                 </section>
 
                 <button
@@ -452,35 +496,41 @@ export default function Subscription() {
                     <span className="text-[15px] font-bold text-dark-100">{t('rv.devices')}</span>
                     <ChevronRightIcon className="h-4 w-4 text-dark-400" />
                   </div>
-                  <div className="mt-3 flex items-baseline gap-1.5">
-                    <span className="rv-num text-[44px] text-dark-100">{connectedDevices}</span>
-                    <span className="text-sm text-dark-400">
-                      {unlimitedDevices ? '' : `${t('rv.of')} ${subscription.device_limit}`}
-                    </span>
-                  </div>
-                  {!unlimitedDevices &&
-                    (subscription.device_limit <= 12 ? (
-                      <div className="rv-slots mt-3">
-                        {Array.from({ length: subscription.device_limit }, (_, i) => (
-                          <i key={i} className={i < connectedDevices ? 'on' : undefined} />
+                  <div className={`mt-3 w-full ${statsLayout}`}>
+                    <div className="flex flex-wrap items-baseline gap-x-1.5">
+                      <span className="rv-num text-[44px] text-dark-100">{connectedDevices}</span>
+                      {!unlimitedDevices && (
+                        <span className="text-sm text-dark-400">
+                          {t('rv.of')} {subscription.device_limit}
+                        </span>
+                      )}
+                    </div>
+                    <div className={nextRefresh ? 'min-w-0' : 'mt-3'}>
+                      {!unlimitedDevices &&
+                        (subscription.device_limit <= 12 ? (
+                          <div className="rv-slots">
+                            {Array.from({ length: subscription.device_limit }, (_, i) => (
+                              <i key={i} className={i < connectedDevices ? 'on' : undefined} />
+                            ))}
+                          </div>
+                        ) : (
+                          <div className="rv-meter">
+                            <i
+                              style={{
+                                width: `${Math.min(100, (connectedDevices / subscription.device_limit) * 100)}%`,
+                              }}
+                            />
+                          </div>
                         ))}
-                      </div>
-                    ) : (
-                      <div className="rv-meter mt-3">
-                        <i
-                          style={{
-                            width: `${Math.min(100, (connectedDevices / subscription.device_limit) * 100)}%`,
-                          }}
-                        />
-                      </div>
-                    ))}
-                  <p className="mt-2 text-[12px] leading-snug text-dark-400">
-                    {unlimitedDevices
-                      ? t('rv.subp.noLimit')
-                      : isAtDeviceLimit
-                        ? t('rv.subp.allTaken')
-                        : t('rv.subp.canAddMore', { count: freeSlots })}
-                  </p>
+                      <p className="mt-2 text-[12px] leading-snug text-dark-400">
+                        {unlimitedDevices
+                          ? t('rv.subp.noLimit')
+                          : isAtDeviceLimit
+                            ? t('rv.subp.allTaken')
+                            : t('rv.subp.canAddMore', { count: freeSlots })}
+                      </p>
+                    </div>
+                  </div>
                 </button>
               </div>
 
@@ -632,6 +682,7 @@ export default function Subscription() {
                     </div>
                   </Link>
                 )}
+                {!shouldHideConnectionLink && <MirrorSelector selection={mirrorSelection} />}
                 {displayedConnectionUrl && !shouldHideConnectionLink && (
                   <button type="button" onClick={copyUrl} className="rv-action">
                     <div className="flex items-center gap-4">
@@ -689,26 +740,12 @@ export default function Subscription() {
         </div>
       )}
 
-      {/* Delete expired subscription */}
-      {isMultiTariff &&
-        subscription &&
-        !subscription.is_active &&
-        !subscription.is_trial &&
-        !subscription.is_limited && (
-          <div className="space-y-3">
-            <DeleteSubscriptionSheet
-              subscriptionId={subscription.id}
-              open={showDeleteSheet}
-              onOpen={() => setShowDeleteSheet(true)}
-              onClose={() => setShowDeleteSheet(false)}
-              textSecondary={g.textSecondary}
-              onDeleted={() => {
-                queryClient.invalidateQueries({ queryKey: ['subscriptions-list'] });
-                navigate('/subscriptions', { replace: true });
-              }}
-            />
-          </div>
-        )}
+      {subscription && canDeleteSubscription(subscription.status) && (
+        <DeleteSubscriptionSheet
+          subscription={subscription}
+          onDeleted={() => navigate('/subscriptions', { replace: true })}
+        />
+      )}
     </div>
   );
 }

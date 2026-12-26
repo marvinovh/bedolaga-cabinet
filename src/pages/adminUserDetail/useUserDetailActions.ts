@@ -1,3 +1,5 @@
+import { isPersonalAdminSubscription, terminatePersonalAdminSubscription, terminationWords } from '@/components/admin/personalSubscriptionTermination';
+import { deletePersonalAdminSubscription } from '@/components/admin/personalSubscriptionDeletion';
 import { useNavigate } from 'react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
@@ -17,7 +19,7 @@ type SubscriptionAction = 'extend' | 'shorten' | 'change_tariff' | 'activate' | 
  * Ошибки и отказы сервера показывает `useAdminAction` — здесь только «что сделать».
  */
 export function useUserDetailActions(userId: number, data: UserDetailData) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const { busy, run } = useAdminAction();
@@ -65,7 +67,25 @@ export function useUserDetailActions(userId: number, data: UserDetailData) {
     shorten: (days: number) => updateSubscription('shorten', { days }),
     changeTariff: (tariffId: number) => updateSubscription('change_tariff', { tariffId }),
     activate: () => updateSubscription('activate'),
-    cancelSubscription: () => updateSubscription('cancel'),
+    cancelSubscription: () => {
+      const selected = data.selectedSub;
+      if (!selected || !isPersonalAdminSubscription(selected)) return updateSubscription('cancel');
+      if (selected.can_terminate_subscription !== true || (selected.individual_server_request_id ?? 0) <= 0 ||
+          selected.subscription_termination_status === 'cancelled') return Promise.resolve(false);
+      const [, , success, pending, failure] = terminationWords[i18n.language.split('-')[0] as keyof typeof terminationWords] ?? terminationWords.en;
+      return run(async () => {
+        try {
+          return await terminatePersonalAdminSubscription(selected, failure);
+        } catch {
+          return 'error' as const;
+        }
+      }, {
+        success: (state) => state === 'cancelled' ? success : '',
+        warning: (state) => state === 'pending' ? pending : null,
+        error: (state) => state === 'error' ? failure : null,
+        after: refreshCard,
+      });
+    },
     createSubscription: (tariffId: number | null, days: number) =>
       updateSubscription('create', { tariffId, days }),
 
@@ -110,17 +130,24 @@ export function useUserDetailActions(userId: number, data: UserDetailData) {
         },
         { success: t('admin.users.detail.subscription.sbpCancelled'), after: refreshCard },
       ),
-    deleteSubscription: () =>
-      run(
-        async () => {
-          const sub = data.selectedSub;
-          if (!sub) return;
-          // Активную платную подписку сервер по умолчанию бережёт — админ уже
-          // подтвердил намерение, поэтому просим удалить именно её.
-          await adminUsersApi.deleteSubscription(userId, sub.id, sub.is_active && !sub.is_trial);
-        },
-        { success: t('admin.users.detail.subscription.deleted'), after: refreshCard },
-      ),
+    deleteSubscription: () => {
+      const sub = data.selectedSub;
+      if (!sub) return Promise.resolve(false);
+      const ns = 'admin.users.detail.subscription';
+      if (isPersonalAdminSubscription(sub)) {
+        return run(() => deletePersonalAdminSubscription(userId, sub), {
+          success: (state) => state === 'deleted' ? t(`${ns}.deleted`) : '',
+          pending: (state) => state === 'pending' ? t(`${ns}.deletePersonalPending`) : null,
+          error: (state) => state === 'unverified' ? t(`${ns}.deletePersonalUnverified`) : null,
+          after: refreshCard,
+        });
+      }
+      // Never use a default subscription ID when an admin confirmed a specific paid tariff.
+      return run(
+        () => adminUsersApi.deleteSubscription(userId, sub.id, sub.is_active && !sub.is_trial),
+        { success: t(`${ns}.deleted`), after: refreshCard },
+      );
+    },
 
     deleteDevice: (hwid: string) =>
       run(() => adminUsersApi.deleteUserDevice(userId, hwid, subscriptionId), {
@@ -138,12 +165,19 @@ export function useUserDetailActions(userId: number, data: UserDetailData) {
         after: refreshCard,
       }),
 
-    syncFromPanel: () =>
-      run(
+    // allowUnconfirmedEmail: админ решил привязать аккаунт панели, найденный только
+    // по неподтверждённой почте. Отказ сервера в этом случае перечитывает сверку —
+    // карточка покажет предупреждение и «Всё равно привязать».
+    syncFromPanel: async (allowUnconfirmedEmail = false) => {
+      const done = await run(
         () =>
           adminUsersApi.syncFromPanel(
             userId,
-            { update_subscription: true, update_traffic: true },
+            {
+              update_subscription: true,
+              update_traffic: true,
+              ...(allowUnconfirmedEmail ? { allow_unconfirmed_email: true } : {}),
+            },
             subscriptionId,
           ),
         {
@@ -152,7 +186,10 @@ export function useUserDetailActions(userId: number, data: UserDetailData) {
           warning: (response) => (response.errors?.length ? t(`${ns}.pulledWithWarning`) : null),
           after: refreshCard,
         },
-      ),
+      );
+      if (!done) await refreshCard();
+      return done;
+    },
     syncToPanel: () =>
       run(() => adminUsersApi.syncToPanel(userId, { create_if_missing: true }, subscriptionId), {
         success: t(`${ns}.pushed`),

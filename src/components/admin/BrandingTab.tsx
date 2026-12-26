@@ -7,6 +7,7 @@ import { LITE_MODE_QUERY_KEY, writeLiteModeHint } from '../../hooks/useLiteMode'
 import { UploadIcon, TrashIcon, PencilIcon, CheckIcon, CloseIcon } from './icons';
 import { Toggle } from './Toggle';
 import { BackgroundEditor } from './BackgroundEditor';
+import { SnowToggle } from './SnowToggle';
 
 interface BrandingTabProps {
   /** Лого и название уже есть в «Оформлении» (макет A7) — не дублируем. */
@@ -317,10 +318,9 @@ export function BrandingTab({ accentColor = '#3b82f6', hideIdentity = false }: B
 
       {/* Animated Background Editor */}
       {!hideIdentity && (
-        <div className="rounded-2xl border border-dark-700/50 bg-dark-800/50 p-6">
-          <BackgroundEditor />
-        </div>
+        <div className="rounded-2xl border border-dark-700/50 bg-dark-800/50 p-6"><BackgroundEditor /></div>
       )}
+      <div className="rounded-2xl border border-dark-700/50 bg-dark-800/50 p-6"><SnowToggle /></div>
 
       {/* Fullscreen & Email toggles */}
       <div className="rounded-2xl border border-dark-700/50 bg-dark-800/50 p-6">
